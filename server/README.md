@@ -73,3 +73,10 @@ python -m unittest discover -s server -p 'test_*.py' -v
 ```
 
 Tests cover cross-account isolation, absent local opt-in, foreign configs, offline devices, queue limits, expiration, acknowledgements, revoked issuing sessions and family authorization. Production smoke checks use read-only `state`, `family`, the existing `sessions` endpoint, and an invalid-target command that must be rejected. Do not exercise destructive actions against real customer accounts as a smoke test.
+
+
+## Client release 2.3.7
+
+Phone summaries may include `app_name` and a bounded `icon_png` (base64 PNG, at most 16 KB) in each notice. They follow the existing same-account recipient opt-in and 120-second ephemeral delivery rules; they are not written into `ibox-control.json`. Android message previews remain separately opt-in. iPhone ANCS reads do not carry app image bytes; clients can use the matching locally installed app icon when available.
+
+Relay update feed/client contract and publication status are recorded in [CODEX-CLAUDE-2.3.7.md](../CODEX-CLAUDE-2.3.7.md). The update mirror is owned by the panel module and is separate from this account-control module.

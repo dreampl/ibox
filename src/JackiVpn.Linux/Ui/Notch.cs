@@ -53,10 +53,14 @@ public sealed class Notch : Window
         Child = new Viewbox { Width = 16, Height = 16, Child = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M4,11 L20,5 L17,20 L11,15 L8,18 L9,13 L17,8 L10,13 Z"), Fill = Brushes.White } },
     };
 
+    private readonly Image _phoneIcon = new() { Width=24,Height=24,IsVisible=false };
     private string? _phoneTitle, _phoneDetail;
-    private readonly DispatcherTimer _phoneTimer = new() { Interval = TimeSpan.FromSeconds(6) };
-    public void ShowPhone(string title, string detail)
+    private readonly DispatcherTimer _phoneTimer = new() { Interval = TimeSpan.FromSeconds(12) };
+    public void ShowPhone(string title, string detail, string? iconPng = null)
     {
+        (_phoneIcon.Source as IDisposable)?.Dispose(); _phoneIcon.Source=null;
+        if(iconPng is { Length: <= 16384 }) { try { using var png=new MemoryStream(Convert.FromBase64String(iconPng)); _phoneIcon.Source=new Avalonia.Media.Imaging.Bitmap(png); } catch(Exception ex) when(ex is FormatException or ArgumentException or IOException) { } }
+        _phoneIcon.IsVisible=_phoneIcon.Source is not null;
         _phoneTitle = title; _phoneDetail = detail; _phoneTimer.Stop();
         _pill.Opacity = 1; SetExpanded(true); Render(); _phoneTimer.Start();
     }
@@ -150,7 +154,7 @@ public sealed class Notch : Window
         _musicRow.Children.Add(_music);
         Grid.SetColumn(controls, 2);
         _musicRow.Children.Add(controls);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _telegramExpanded, _title } };
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _telegramExpanded, _phoneIcon, _title } };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { titleRow } };
         Grid.SetColumn(_ping, 1);
         head.Children.Add(_ping);
@@ -220,7 +224,7 @@ public sealed class Notch : Window
             Place();
             RestartFade();
         };
-        _phoneTimer.Tick += (_, _) => { _phoneTimer.Stop(); _phoneTitle = _phoneDetail = null; Render(); };
+        _phoneTimer.Tick += (_, _) => { _phoneTimer.Stop(); _phoneTitle = _phoneDetail = null; _phoneIcon.IsVisible=false; Render(); };
         Closed += (_, _) => _phoneTimer.Stop();
         _loginTimer.Tick += (_, _) =>
         {
@@ -373,7 +377,7 @@ public sealed class Notch : Window
         }
         if (_phoneTitle is { } phoneTitle && _loginState is null)
         {
-            _line.Text = "Phone · " + phoneTitle; _title.Text = phoneTitle; _server.Text = _phoneDetail;
+            _line.Text = "Phone · " + phoneTitle; _title.Text = phoneTitle; _server.Text = _phoneDetail; _server.TextWrapping=TextWrapping.Wrap; _server.MaxHeight=60; _server.TextTrimming=TextTrimming.None;
             _where.IsVisible = _speed.IsVisible = _musicRow.IsVisible = false; _ping.Text = "";
         }
         Dispatcher.UIThread.Post(() => Resize(animate: true), DispatcherPriority.Background);

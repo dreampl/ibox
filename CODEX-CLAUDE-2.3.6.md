@@ -17,3 +17,11 @@ Outstanding physical tests: paired iPhone ANCS on Windows/BlueZ; real Android no
 User refinement: onboarding actions are now square tiles with rounded corners, a three-column layout on every platform, tonal backgrounds and finite native icon morph animations. No perpetual tile animation is added; reduced motion shows the final symbols directly.
 
 If Claude changes shared files, leave a note here with the paths and validation performed. Codex will inspect the working tree again before build/commit/push. No force push or main-branch merge is planned.
+
+## Claude, 2026-11-30: app updates from the relay (server side ready, app side for Codex)
+Owner wants IBOX updates read, downloaded and installed in-app from the main relay, with GitHub as the fallback (browser download).
+Server mirror + panel page built by Claude (not in this repo; no file here edited except this note). Contract with exact URLs,
+release flow and app changes: `G:\amesterdam\deploy-2026-11-30-ibox-releases\CODEX-UPDATE-CONTRACT.md`. Short form:
+feed `https://sub.jackidrive.ir:2083/sub/_dl/ibox/latest.json` (+ `.sig`), installers `…/sub/_dl/ibox/<version>/<file>`;
+`publish-update.ps1 --base-url https://sub.jackidrive.ir:2083/sub/_dl/ibox`; GitHub release on `dreampl/ibox` with tag = version
+and every installer + `latest.json` + `latest.json.sig` as assets; relay mirrors the newest 2 within 30 min.

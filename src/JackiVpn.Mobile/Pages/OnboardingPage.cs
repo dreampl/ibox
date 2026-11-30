@@ -24,14 +24,7 @@ public sealed class OnboardingPage : ContentPage
         Shell.SetNavBarIsVisible(this, false); FlowDirection = L.Flow;
         BackgroundColor = Rtl.Res("Surface");
         _hero.Reduced=Reduced;
-        var languages = new HorizontalStackLayout { Spacing = 8, HorizontalOptions = LayoutOptions.Center };
-        foreach (var (label, code) in new[] { ("English", "en"), ("فارسی", "fa"), ("System", "auto") })
-        {
-            var button = new Button { Text = label, FontSize = 12, WidthRequest=76, HeightRequest=76, CornerRadius=16, Background=new SolidColorBrush(Rtl.Res("Surface2")), TextColor=Rtl.Res("Text") };
-            button.Clicked += (_, _) => { if (_finishing) { return; } _s.Settings.Update(s => s with { Ui = s.Ui with { Language = code } }); L.Instance.Apply(code); FlowDirection = L.Flow; Account(); };
-            languages.Add(button);
-        }
-        Content = new ScrollView { Content = new VerticalStackLayout { Spacing = 22, Padding = 24, MaximumWidthRequest = 560, VerticalOptions = LayoutOptions.Center, Children = { _hero, _step, _body, languages } } };
+        Content = new Grid { Padding = new Thickness(20,12), Children = { new VerticalStackLayout { Spacing = 12, MaximumWidthRequest = 920, VerticalOptions = LayoutOptions.Center, Children = { _hero, _step, _body } } } };
         Account();
     }
     protected override bool OnBackButtonPressed() { if (!_finishing && !_busy) { Account(); } return true; }
@@ -39,7 +32,7 @@ public sealed class OnboardingPage : ContentPage
     private void Page(string title, string detail)
     {
         BackgroundColor = Rtl.Res("Surface"); _step.TextColor = Rtl.Res("Text2"); _step.HorizontalTextAlignment = TextAlignment.Start;
-        if (Content is ScrollView { Content: VerticalStackLayout stage }) { ((View)stage.Children[0]).IsVisible = ((View)stage.Children[3]).IsVisible = true; }
+        _hero.IsVisible = true;
         _loginForm.CancelSetupLogin(); _body.Clear(); _actions.Clear(); _actions.RowDefinitions.Clear(); _tileCount=0;
         AddBody(new Label { Text = title, FontSize = 30, FontFamily = "OpenSansSemibold", TextColor = Rtl.Res("Text") });
         AddBody(new Label { Text = detail, FontSize = 14, TextColor = Rtl.Res("Text2") });
@@ -88,11 +81,24 @@ public sealed class OnboardingPage : ContentPage
         {
             if (_s.Ibox.SignedIn) { await Import(); return; }
             Page(Tx("Connect your Telegram account", "حساب تلگرامت را وصل کن"), Tx("Approve in Telegram, then return here.", "ورود را در تلگرام تأیید کن و به اینجا برگرد."));
-            AddBody(_loginForm.SignIn(_s.Ibox.Account.Login, "IBOX", result => { _s.Ibox.SignIn(result); _ = Import(); }, null));
+            AddBody(_loginForm.SignIn(_s.Ibox.Account.Login, "IBOX", result => { _s.Ibox.SignIn(result); _ = Import(); }, null, autoStart: true));
             AddBody(Action(Tx("Continue without Telegram", "ادامه بدون تلگرام"), () => { Sources(); return Task.CompletedTask; }));
         }, true));
         AddBody(Action(Tx("Continue without Telegram", "ادامه بدون تلگرام"), () => { Sources(); return Task.CompletedTask; }));
         AddBody(Action(Tx("Set up later", "بعداً تنظیم می‌کنم"), () => Finish(false)));
+        var advanced = new Button { Text = Tx("Advanced setup · appearance & language", "تنظیمات پیشرفته · ظاهر و زبان"), FontSize = 12, BackgroundColor = Colors.Transparent, TextColor = Rtl.Res("Text2") };
+        advanced.Clicked += (_,_) => Advanced(); AddBody(advanced);
+    }
+    private void Advanced()
+    {
+        Page(Tx("Make IBOX yours", "ایباکس به سلیقهٔ تو"), Tx("Optional preferences. You can change these later.", "اختیاری است؛ بعداً هم می‌توانی تغییرشان بدهی."));
+        foreach (var (label, code) in new[] { ("فارسی", "fa"), ("English", "en"), (Tx("System language", "زبان سیستم"), "auto") })
+            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Language = code } }); L.Instance.Apply(code); FlowDirection = L.Flow; Advanced(); return Task.CompletedTask; }));
+        foreach (var (label, theme) in new[] { (Tx("Dark", "تاریک"),Domain.Settings.AppTheme.Dark), (Tx("Light", "روشن"),Domain.Settings.AppTheme.Light), (Tx("System", "سیستم"),Domain.Settings.AppTheme.System) })
+            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Theme=theme } }); Advanced(); return Task.CompletedTask; }));
+        var motion = new Switch { IsToggled = Reduced }; motion.Toggled += (_,e) => { _s.Settings.Update(s => s with { Ui = s.Ui with { ReduceMotion = e.Value } }); _hero.Reduced = Reduced; };
+        AddBody(new HorizontalStackLayout { Spacing=12, Children = { new Label { Text = Tx("Reduce motion", "حرکت کمتر"), TextColor=Rtl.Res("Text"), VerticalOptions=LayoutOptions.Center }, motion } });
+        AddBody(Action(Tx("Continue", "ادامه"), () => { Account(); return Task.CompletedTask; }, true));
     }
     private async Task Import()
     {
@@ -140,21 +146,27 @@ public sealed class OnboardingPage : ContentPage
         if (_finishing) { return; } _finishing = true; _loginForm.CancelSetupLogin();
         BackgroundColor = Color.FromArgb("#0C0D10"); _body.Clear(); _step.Text = "IBOX";
         _step.TextColor = Colors.LightGray; _step.HorizontalTextAlignment = TextAlignment.Center;
-        if (Content is ScrollView { Content: VerticalStackLayout stage }) { ((View)stage.Children[0]).IsVisible = ((View)stage.Children[3]).IsVisible = false; }
-        var welcome = new Label { Text = "Welcome", FontSize = 52, TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center, Opacity = Reduced ? 1 : 0 }; AddBody(welcome);
+        _hero.IsVisible = false;
+        var welcome = new Label { Text = "Welcome", FontSize = 60, FontFamily = "OpenSansSemibold", TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center, Opacity = Reduced ? 1 : 0 }; AddBody(welcome);
         if (!Reduced)
         {
-            if (OperatingSystem.IsAndroidVersionAtLeast(31) && welcome.Handler?.PlatformView is global::Android.Widget.TextView native)
+            var fade = welcome.FadeToAsync(1, 2000, Easing.CubicOut);
+            await Task.Yield();
+            for (var frame = 0; frame <= 70; frame++)
             {
-                native.SetRenderEffect(global::Android.Graphics.RenderEffect.CreateBlurEffect(8, 8, global::Android.Graphics.Shader.TileMode.Clamp!));
+                if (OperatingSystem.IsAndroidVersionAtLeast(31) && welcome.Handler?.PlatformView is global::Android.Widget.TextView native)
+                {
+                    var radius = (float)(18 * Math.Pow(1 - frame / 70d, 3));
+                    native.SetRenderEffect(radius > 0.1f ? global::Android.Graphics.RenderEffect.CreateBlurEffect(radius, radius, global::Android.Graphics.Shader.TileMode.Clamp!) : null);
+                }
+                await Task.Delay(33, _s.Lifetime);
             }
-            await welcome.FadeToAsync(1, 900, Easing.CubicOut);
-            if (OperatingSystem.IsAndroidVersionAtLeast(31) && welcome.Handler?.PlatformView is global::Android.Widget.TextView clear) { clear.SetRenderEffect(null); }
+            await fade;
         }
         await Task.Delay(3000, _s.Lifetime);
         AddBody(new Label { Text = Tx("Applying your settings…", "در حال اعمال تنظیمات…"), TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center });
         _s.Settings.Update(s => s with { Ui = s.Ui with { OnboardingDone = true, TourSeen = true } }); _s.Ibox.MarkSignInOffered();
-        await Task.Delay(650, _s.Lifetime);
+        await Task.Delay(1000, _s.Lifetime);
         if (choose) { MainNav.Current?.Select(1, raise: true); }
         var shell = Shell.Current;
         if (!Reduced) { shell.Opacity = 0; shell.TranslationY = 12; }

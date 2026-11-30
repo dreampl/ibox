@@ -121,7 +121,7 @@ internal static class AccountWindow
         _signIn = w;
     }
 
-    internal static FrameworkElement SignIn(TelegramLogin login, string why, Action<LoginResult> done, FrameworkElement? extra)
+    internal static FrameworkElement SignIn(TelegramLogin login, string why, Action<LoginResult> done, FrameworkElement? extra, bool autoStart = false)
     {
         var root = new StackPanel { Margin = new Thickness(16) };
         root.Children.Add(Title("Sign in with Telegram"));
@@ -179,6 +179,7 @@ internal static class AccountWindow
         }
 
         root.Unloaded += (_, _) => { cts?.Cancel(); cts?.Dispose(); cts = null; };
+        if (autoStart) { root.Loaded += async (_,_) => { if (cts is null) { await Run(true); } }; }
         return root;
     }
 

@@ -1,4 +1,4 @@
-﻿using JackiVpn.Mobile.Controls;
+using JackiVpn.Mobile.Controls;
 using JackiVpn.Mobile.Localization;
 using JackiVpn.Mobile.ViewModels;
 using JackiVpn.Mobile.Views;
@@ -48,7 +48,12 @@ public sealed class MainPage : ContentPage
             },
         };
 
-        Content = new Grid { Children = { _host, floor, _nav, _sheet } };
+        var releaseChip=new Button { Text="↑ IBOX",FontSize=12,CornerRadius=16,HeightRequest=34,Padding=new Thickness(14,0),HorizontalOptions=LayoutOptions.End,VerticalOptions=LayoutOptions.Start,Margin=new Thickness(12,4),BackgroundColor=Rtl.Res("Surface2"),TextColor=Rtl.Res("Text"),IsVisible=false };
+        var app=Resolve<Services.MobileServices>();
+        app.Updates.Changed += (_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ releaseChip.IsVisible=app.Updates.ShouldOffer; releaseChip.Text="↑ IBOX "+app.Updates.Available?.VersionText+" · "+(L.IsPersian?"تازه‌ها":"What's new"); });
+        releaseChip.Clicked+=async(_,_)=>await Navigation.PushModalAsync(new NavigationPage(new ReleasePage(app,Resolve<SettingsViewModel>())));
+        Services.Appearance.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; Rebuild(); });
+        Content = new Grid { Children = { _host, floor, _nav, releaseChip, _sheet } };
         _nav.SelectedChanged += (_, i) => _ = ShowAsync(i);
         _nav.AddTapped += (_, _) => _ = AddAsync();
         if (_services.GetService(typeof(ServersViewModel)) is ServersViewModel servers)

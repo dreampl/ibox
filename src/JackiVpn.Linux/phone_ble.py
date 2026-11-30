@@ -33,7 +33,7 @@ def parse(data, uid):
         offset += length
     return attrs if offset == len(data) and all(key in attrs for key in (0, 1, 3)) else None
 
-async def connect(address):
+async def connect(address, include_text=False):
     try:
         from bleak import BleakClient
     except ImportError:
@@ -66,7 +66,7 @@ async def connect(address):
                 await asyncio.wait_for(response.wait(), timeout=6)
                 attrs = parse(buffer, uid)
                 if attrs:
-                    emit('notice', id=str(uid), app=attrs[0][:80], title=attrs[1][:160], at=datetime.datetime.now(datetime.timezone.utc).isoformat())
+                    emit('notice', id=str(uid), app=attrs[0][:80], title=attrs[1][:160], text=attrs[3][:240] if include_text else None, at=datetime.datetime.now(datetime.timezone.utc).isoformat())
             except asyncio.TimeoutError:
                 emit('status', text='Notification details timed out. Check iPhone notification sharing permission.')
             finally: current[0] = None
@@ -76,9 +76,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--connect')
+    parser.add_argument('--include-text', action='store_true')
     args = parser.parse_args()
     try:
         if args.list: devices()
-        elif args.connect: asyncio.run(connect(args.connect))
+        elif args.connect: asyncio.run(connect(args.connect, args.include_text))
     except Exception:
         emit('status', text='Bluetooth unavailable or ANCS not exposed. Pair and trust the iPhone in system settings, unlock it and enable notification sharing, then retry.')

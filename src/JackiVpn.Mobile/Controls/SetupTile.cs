@@ -16,6 +16,11 @@ internal sealed class SetupTile : Grid
         button.Text=label; button.TextColor=Colors.Transparent; button.BackgroundColor=Rtl.Res("Surface2"); button.CornerRadius=18;
         button.Background=new SolidColorBrush(Rtl.Res("Surface2")); button.Shadow=new Shadow { Opacity=0 }; button.BorderWidth=0;
         button.Margin=0; button.Padding=0; button.MinimumHeightRequest=0; button.HeightRequest=button.WidthRequest=-1;
+        if (label is "Sign in with Telegram" or "ورود با تلگرام")
+        {
+            button.Background = new SolidColorBrush(Color.FromArgb(Rtl.Res("Text").Red < 0.5f ? "#D8EBFF" : "#204164")); words.TextColor = Rtl.Res("Text");
+            words.Text += L.IsPersian ? "\nپیشنهادی" : "\nRecommended";
+        }
         SemanticProperties.SetDescription(button,label);
         Add(button);
         Add(new VerticalStackLayout { Spacing=8,Padding=10,VerticalOptions=LayoutOptions.Center,InputTransparent=true,CascadeInputTransparent=true,Children={Glyph,words} });

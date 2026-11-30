@@ -21,7 +21,8 @@ param(
     [switch]$SkipAndroid,
     [switch]$SkipTests,
     [string]$OutputRoot,
-    [string]$AndroidSdkDirectory
+    [string]$AndroidSdkDirectory,
+    [ValidateSet("arm64-v8a", "armeabi-v7a", "x86_64")] [string[]]$AndroidAbis
 )
 
 $ErrorActionPreference = 'Stop'
@@ -120,6 +121,7 @@ try {
         $apksigner = Join-Path (Get-ChildItem (Join-Path $AndroidSdkDirectory 'build-tools') -Directory | Sort-Object Name | Select-Object -Last 1).FullName 'lib\apksigner.jar'
         $java = Join-Path $env:USERPROFILE '.jdk\jdk21\bin\java.exe'
         foreach ($target in @(@{ Rid = 'android-arm64'; Abi = 'arm64-v8a' }, @{ Rid = 'android-arm'; Abi = 'armeabi-v7a' }, @{ Rid = 'android-x64'; Abi = 'x86_64' })) {
+            if ($AndroidAbis -and $target.Abi -notin $AndroidAbis) { continue }
             Write-Step "Building the signed Android APK for $($target.Abi)"
             $apkOut = Join-Path $publish "android\$($target.Abi)"
             if (Test-Path $apkOut) { Remove-Item -Recurse -Force $apkOut }

@@ -43,6 +43,7 @@ public sealed class UpdateMonitor(AppUpdateService service, Func<UpdateSettings>
         }
         catch (AppUpdateException ex)
         {
+            Available = null;
             LastError = SecretRedactor.Redact(ex.Message);
             logger.LogInformation("Update check failed: {Error}", LastError);
         }

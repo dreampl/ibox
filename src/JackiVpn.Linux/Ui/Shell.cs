@@ -162,7 +162,9 @@ public sealed class Shell : Window, INotificationSink
             }
 
             _pages = CreatePages();
+            if (_setup?.Parent is Panel oldRoot) { oldRoot.Children.Remove(_setup); }
             BuildChrome();
+            if (_setup is not null && Content is Grid tourRoot) { Grid.SetColumnSpan(_setup,2); tourRoot.Children.Add(_setup); _setup.RefreshAppearance(); }
             Navigate(_pages[Math.Max(0, index)]);
         };
         Services.Orchestrator.StatusChanged += (_, st) => Dispatcher.UIThread.Post(() => ShowStatus(st));
@@ -404,6 +406,9 @@ public sealed class Shell : Window, INotificationSink
             Margin = new Thickness(12, 0, 0, 0),
             Children = { _title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Margin = new Thickness(0, 4, 0, 0), Children = { _taglineDot, _tagline } } },
         };
+        _releaseChip = Ghost("Explore release", () => ShowDrawer("IBOX releases", new UpdateReviewView(this)));
+        _releaseChip.IsVisible = Services.Updates?.ShouldOffer == true;
+        _releaseChip.Margin = new Thickness(0,0,12,0); right.Children.Insert(0,_releaseChip);
         var top = new DockPanel { Margin = new Thickness(20, 24, 30, 10) };
         DockPanel.SetDock(right, Dock.Right);
         top.Children.Add(right);
@@ -592,6 +597,7 @@ public sealed class Shell : Window, INotificationSink
     /// <summary>The first-start tour (also from About); ending it with nothing set up opens Subscriptions.</summary>
     private Task FirstRunAsync(bool tour) => ShowTourAsync();
 
+    private Button _releaseChip = new();
     private EasySetupView? _setup;
     public async Task ShowTourAsync()
     {
@@ -796,6 +802,12 @@ public sealed class Shell : Window, INotificationSink
         try
         {
             await Services.InitializeAsync(Lifetime.Token);
+            Services.Updates.Changed += (_,_) => Dispatcher.UIThread.Post(() =>
+            {
+                if (Services.Updates.ShouldOffer && Services.Updates.Available is { } release) { _releaseChip.Content = "↑  IBOX " + release.VersionText + " · Explore release"; _releaseChip.IsVisible = true; }
+                else { _releaseChip.IsVisible = false; }
+            });
+            _ = Services.Updates.RunAsync(Lifetime.Token);
             Look.Apply(Services.Settings.Current.Ui.Theme);
             await _startupMark.FinishAsync(Services.Settings.Current.Ui.ReduceMotion);
             IsReady = true;
@@ -812,11 +824,11 @@ public sealed class Shell : Window, INotificationSink
             Services.NowPlaying.Changed += (_, item) => Dispatcher.UIThread.Post(() => _notch?.SetNowPlaying(item));
             Services.Ibox.Phone.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
             {
-                foreach (var alert in _phoneInbox.Update(Services.Ibox.Phone.Current)) { _notch?.ShowPhone(alert.Title, alert.Detail); }
+                foreach (var alert in _phoneInbox.Update(Services.Ibox.Phone.Current)) { _notch?.ShowPhone(alert.App + " · " + alert.Title, alert.Detail, alert.IconPng); }
             });
             PhoneBluetooth.Received += data => Dispatcher.UIThread.Post(() =>
             {
-                if (data["kind"]?.ToString() == "notice") { _notch?.ShowPhone(data["title"]?.ToString() ?? "Phone", data["app"]?.ToString() ?? "iPhone"); }
+                if (data["kind"]?.ToString() == "notice") { _notch?.ShowPhone(data["title"]?.ToString() ?? "Phone", (data["text"]?.ToString() is { Length: > 0 } message ? message + "\n" : "") + "From iPhone · " + data["app"]?.ToString()); }
             });
             Services.Ibox.LoginStateChanged += (_, state) => Dispatcher.UIThread.Post(() => _notch?.ShowLoginState(state));
             SyncNotch(Services.Settings.Current.Ui.Notch);

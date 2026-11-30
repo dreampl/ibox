@@ -4,11 +4,11 @@ Windows · Android · Linux
 
 [فارسی](#فارسی) · [English](#english) · [Downloads / دانلود](https://github.com/dreampl/ibox/releases) · [Changes in 2.3.4](release-notes/2.3.4.md)
 
-IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.6** است.
+IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.7** است.
 
-IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.6**.
+IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.7**.
 
-[تغییرات و راهنمای قابلیت‌های ۲.۳.۶ / 2.3.6 changes and setup](release-notes/2.3.6.md): full-window onboarding, three-column square action tiles, icon morphs, assistant/game notch lighting and optional phone notification sharing. Android sharing needs IBOX on both the phone and the receiving computer; standalone IBAR reads that computer's IBOX link. Paired-iPhone Bluetooth uses ANCS and depends on device/adapter support. Linux needs the optional `python3-bleak` package for that Bluetooth path.
+[تغییرات و راهنمای قابلیت‌های ۲.۳.۶ / 2.3.7 changes and setup](release-notes/2.3.7.md): full-window onboarding, three-column square action tiles, icon morphs, assistant/game notch lighting and optional phone notification sharing. Android sharing needs IBOX on both the phone and the receiving computer; standalone IBAR reads that computer's IBOX link. Paired-iPhone Bluetooth uses ANCS and depends on device/adapter support. Linux needs the optional `python3-bleak` package for that Bluetooth path.
 
 ## فارسی
 
@@ -16,17 +16,17 @@ IBOX is a connection, subscription and routing client with optional Telegram sig
 
 [صفحهٔ رسمی دانلود در GitHub Releases](https://github.com/dreampl/ibox/releases)
 
-از بخش **Assets** همان Release، فایل مناسب را انتخاب کنید. شمارهٔ نسخهٔ کد با آخرین Release منتشرشده الزاماً یکسان نیست؛ اگر Release با شمارهٔ 2.3.6 را نمی‌بینید، بسته‌های آن هنوز روی GitHub منتشر نشده‌اند.
+از بخش **Assets** همان Release، فایل مناسب را انتخاب کنید. شمارهٔ نسخهٔ کد با آخرین Release منتشرشده الزاماً یکسان نیست؛ اگر Release با شمارهٔ 2.3.7 را نمی‌بینید، بسته‌های آن هنوز روی GitHub منتشر نشده‌اند.
 
-| دستگاه | بستهٔ 2.3.6 | انتخاب مناسب |
+| دستگاه | بستهٔ 2.3.7 | انتخاب مناسب |
 | --- | --- | --- |
-| ویندوز ۱۰ یا ۱۱، ۶۴بیتی | `IBOX-2.3.6-win-x64.msi` | نصب‌کنندهٔ ویندوز |
-| اندروید ۱۰ به بالا، ARM64 | `IBOX-2.3.6-android-arm64-v8a.apk` | بیشتر گوشی‌ها، از جمله Samsung A54 |
-| اندروید ۱۰ به بالا، ARM32 | `IBOX-2.3.6-android-armeabi-v7a.apk` | دستگاه‌های ۳۲بیتی سازگار |
-| اندروید x86_64 | `IBOX-2.3.6-android-x86_64.apk` | شبیه‌ساز یا دستگاه x86_64 |
-| لینوکس x64، Debian / Ubuntu | `ibox_2.3.6_amd64.deb` | نصب همراه وابستگی‌ها با apt |
-| لینوکس x64، آرشیو | `ibox-2.3.6-linux-x64.tar.gz` | استخراج و اجرای دستی |
-| IBAR مستقل، ویندوز x64 | `IBAR-2.3.6-win-x64.msi` | ناچ مستقل و اختیاری |
+| ویندوز ۱۰ یا ۱۱، ۶۴بیتی | `IBOX-2.3.7-win-x64.msi` | نصب‌کنندهٔ ویندوز |
+| اندروید ۱۰ به بالا، ARM64 | `IBOX-2.3.7-android-arm64-v8a.apk` | بیشتر گوشی‌ها، از جمله Samsung A54 |
+| اندروید ۱۰ به بالا، ARM32 | `IBOX-2.3.7-android-armeabi-v7a.apk` | دستگاه‌های ۳۲بیتی سازگار |
+| اندروید x86_64 | `IBOX-2.3.7-android-x86_64.apk` | شبیه‌ساز یا دستگاه x86_64 |
+| لینوکس x64، Debian / Ubuntu | `ibox_2.3.7_amd64.deb` | نصب همراه وابستگی‌ها با apt |
+| لینوکس x64، آرشیو | `ibox-2.3.7-linux-x64.tar.gz` | استخراج و اجرای دستی |
+| IBAR مستقل، ویندوز x64 | `IBAR-2.3.7-win-x64.msi` | ناچ مستقل و اختیاری |
 
 در این مجموعه خروجی نصب برای iOS یا macOS ارائه نشده است. برای بررسی فایل‌ها از `SHA256SUMS.txt` همان Release استفاده کنید.
 
@@ -49,7 +49,7 @@ IBOX is a connection, subscription and routing client with optional Telegram sig
 **لینوکس، Debian / Ubuntu**
 
 ```bash
-sudo apt install ./ibox_2.3.6_amd64.deb
+sudo apt install ./ibox_2.3.7_amd64.deb
 ibox gui
 ```
 
@@ -58,9 +58,9 @@ ibox gui
 برای آرشیو، ساختار پوشه‌ها را حفظ کنید:
 
 ```bash
-mkdir -p ibox-2.3.6
-tar -xzf ibox-2.3.6-linux-x64.tar.gz -C ibox-2.3.6
-./ibox-2.3.6/opt/jackivpn/jackivpn gui
+mkdir -p ibox-2.3.7
+tar -xzf ibox-2.3.7-linux-x64.tar.gz -C ibox-2.3.7
+./ibox-2.3.7/opt/jackivpn/jackivpn gui
 ```
 
 حذف بسته:
@@ -83,7 +83,7 @@ sudo apt remove jackivpn
 
 - صفحهٔ **Devices & Nex Family** در ویندوز از نوار بالا یا پروفایل، در لینوکس از پروفایل و در اندروید از صفحهٔ حساب IBOX باز می‌شود.
 - نشست‌های همان حساب، وضعیت آنلاین، کانفیگ جاری و زمان اتصال نمایش داده می‌شوند. دستگاه‌های متصل در Home نشان سبز دارند.
-- برای کنترل بین دستگاه‌ها، نسخهٔ 2.3.6 را روی هر دو دستگاه نصب کنید و روی دستگاه مقصد **Allow remote control** را فعال کنید.
+- برای کنترل بین دستگاه‌ها، نسخهٔ 2.3.7 را روی هر دو دستگاه نصب کنید و روی دستگاه مقصد **Allow remote control** را فعال کنید.
 - از طریق رله می‌توانید یکی از کانفیگ‌های موجود روی دستگاه مقصد را انتخاب، وصل یا قطع کنید؛ نیازی به وای‌فای مشترک نیست. خروج اجباری نشست دستگاه دیگر هم در دسترس است.
 - مقصد باید برنامه و دسترسی شبکهٔ فعال داشته باشد. برنامهٔ بسته یا متوقف‌شده توسط سیستم‌عامل بیدار نمی‌شود. مجوز VPN اندروید باید ابتدا روی خود دستگاه داده شده باشد.
 - Nex Family به پشتیبانی سرویس‌دهنده نیاز دارد. شناسهٔ تلگرامِ سرپرست و اعضا باید به خانواده مجوز داده شده باشد. ساخت حساب جدید به مجوز جداگانه، تعداد جایگاه و بودجهٔ تعیین‌شده توسط مدیر سرویس وابسته است.
@@ -95,6 +95,12 @@ sudo apt remove jackivpn
 ### موزیک و پروفایل
 
 ورود به حساب IBOX امکانات حساب و موزیک را فعال می‌کند. در ویندوز، پنل موزیک مستقل است؛ بستن آن نشست پخش را حفظ می‌کند و هنگام پخش، دکمهٔ بالای برنامه به مینی‌پلیر تبدیل می‌شود. نام و آواتار حساب از دادهٔ موجود تلگرام خوانده می‌شوند؛ عکس خصوصی یا غیرقابل‌دسترسی ممکن است بازیابی نشود.
+
+### به‌روزرسانی
+
+برنامه نسخهٔ جدید را ابتدا از مخزن امضاشدهٔ رله بررسی می‌کند. کارت نسخه در بالای برنامه، تغییرات فارسی و انگلیسی و روند دریافت را نمایش می‌دهد. دانلود قطع‌شده قابل ادامه است و فایل پس از بررسی امضا، اندازه و SHA-256 آمادهٔ نصب می‌شود؛ پیش از نصب از داده‌های محلی پشتیبان گرفته می‌شود. نصب را خود کاربر شروع می‌کند و تأیید سیستم‌عامل ممکن است لازم باشد. آرشیو پرتابل لینوکس برای جایگزینی دستی باز می‌شود.
+
+اگر رله در دسترس نباشد، نسخهٔ رسمی GitHub بررسی و لینک دانلود در مرورگر باز می‌شود. امضای نامعتبر باعث رفتن به مسیر جایگزین نمی‌شود. ترجمهٔ تغییرات از فیلد فارسی مخزن یا متن دوزبانهٔ Release خوانده می‌شود؛ برای نسخه‌های قدیمیِ تک‌زبانه، متن اصلی نمایش داده می‌شود.
 
 ### شورت‌کات‌ها
 
@@ -120,7 +126,7 @@ sudo apt remove jackivpn
 ### تغییرات و مجوز
 
 - [تغییرات 2.3.4 نسبت به 2.3.2، فارسی و انگلیسی](release-notes/2.3.4.md)
-- [یادداشت نسخهٔ 2.3.6، فارسی](release-notes/2.3.6.fa.txt)
+- [یادداشت نسخهٔ 2.3.7، فارسی](release-notes/2.3.7.fa.txt)
 - [مجوز پروژه](LICENSE) و [اجزای شخص ثالث](THIRD_PARTY_NOTICES.txt)
 
 ## English
@@ -129,17 +135,17 @@ sudo apt remove jackivpn
 
 [Official GitHub Releases](https://github.com/dreampl/ibox/releases)
 
-Open the matching release and choose its **Assets** section. The source version may be newer than the latest published release. If release 2.3.6 is absent, its installers have not been published to GitHub yet.
+Open the matching release and choose its **Assets** section. The source version may be newer than the latest published release. If release 2.3.7 is absent, its installers have not been published to GitHub yet.
 
-| Platform | Version 2.3.6 package | Intended use |
+| Platform | Version 2.3.7 package | Intended use |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `IBOX-2.3.6-win-x64.msi` | Windows installer |
-| Android 10+ ARM64 | `IBOX-2.3.6-android-arm64-v8a.apk` | Most recent phones, including Samsung A54 |
-| Android 10+ ARM32 | `IBOX-2.3.6-android-armeabi-v7a.apk` | Compatible 32-bit devices |
-| Android x86_64 | `IBOX-2.3.6-android-x86_64.apk` | Emulators and x86_64 devices |
-| Linux x64 Debian / Ubuntu | `ibox_2.3.6_amd64.deb` | Install with apt |
-| Linux x64 archive | `ibox-2.3.6-linux-x64.tar.gz` | Extract and run manually |
-| Standalone IBAR, Windows x64 | `IBAR-2.3.6-win-x64.msi` | Optional independent notch |
+| Windows 10 / 11 x64 | `IBOX-2.3.7-win-x64.msi` | Windows installer |
+| Android 10+ ARM64 | `IBOX-2.3.7-android-arm64-v8a.apk` | Most recent phones, including Samsung A54 |
+| Android 10+ ARM32 | `IBOX-2.3.7-android-armeabi-v7a.apk` | Compatible 32-bit devices |
+| Android x86_64 | `IBOX-2.3.7-android-x86_64.apk` | Emulators and x86_64 devices |
+| Linux x64 Debian / Ubuntu | `ibox_2.3.7_amd64.deb` | Install with apt |
+| Linux x64 archive | `ibox-2.3.7-linux-x64.tar.gz` | Extract and run manually |
+| Standalone IBAR, Windows x64 | `IBAR-2.3.7-win-x64.msi` | Optional independent notch |
 
 This package set does not include iOS or macOS installers. Verify files against `SHA256SUMS.txt` from the same release.
 
@@ -152,7 +158,7 @@ This package set does not include iOS or macOS installers. Verify files against 
 **Debian / Ubuntu:**
 
 ```bash
-sudo apt install ./ibox_2.3.6_amd64.deb
+sudo apt install ./ibox_2.3.7_amd64.deb
 ibox gui
 ```
 
@@ -161,9 +167,9 @@ You can also launch IBOX from the applications menu. Whole-system mode may reque
 **Linux archive:**
 
 ```bash
-mkdir -p ibox-2.3.6
-tar -xzf ibox-2.3.6-linux-x64.tar.gz -C ibox-2.3.6
-./ibox-2.3.6/opt/jackivpn/jackivpn gui
+mkdir -p ibox-2.3.7
+tar -xzf ibox-2.3.7-linux-x64.tar.gz -C ibox-2.3.7
+./ibox-2.3.7/opt/jackivpn/jackivpn gui
 ```
 
 Keep the extracted directory structure intact. Remove the Debian package with `sudo apt remove jackivpn`.
@@ -182,7 +188,7 @@ Windows Easy Setup can be reopened from **Settings → About → Easy setup**. D
 
 - Open **Devices & Nex Family** from the Windows header/profile, Linux profile or Android IBOX account page.
 - View account sessions, online state, active config and connection time. Connected devices have green Home indicators.
-- Install 2.3.6 on both devices and enable **Allow remote control** on the target. Through the relay, select an existing target config, connect or disconnect it, or revoke another device's session. A shared LAN is not required.
+- Install 2.3.7 on both devices and enable **Allow remote control** on the target. Through the relay, select an existing target config, connect or disconnect it, or revoke another device's session. A shared LAN is not required.
 - The target app must remain running with network access. This does not wake an app killed or suspended by the OS. Android VPN permission must first be granted locally.
 - Nex Family requires provider support and explicit assignment of the head/member Telegram IDs. New account creation additionally requires granted slots and a member volume budget. Authorized heads can manage members, caps and subscription links; clients cannot increase the purchased family total.
 - See the [account-control API and deployment guide](server/README.md).
@@ -192,6 +198,12 @@ Local **Sync device** remains available for devices on the same network. Keep IB
 ### Music and profiles
 
 Signing in enables account and music features. On Windows, Music has its own sidebar; closing it preserves the playback session. During playback the header button expands into a mini player. Profile names and avatars use available Telegram identity data; private or unavailable photos may not be retrievable.
+
+### Updates
+
+IBOX checks the signed relay feed first. A release card opens version details and Persian/English notes. Interrupted downloads resume; size and SHA-256 are verified, and a local data backup is created before installation. Installation starts from the user's action and may require OS approval. Portable Linux archives open for manual replacement.
+
+When the relay is unavailable, IBOX checks the official GitHub release and opens its download in the browser. An invalid signature never triggers fallback. Persian notes come from the feed or bilingual release text; older single-language releases retain their original text.
 
 ### Keyboard shortcuts
 
@@ -206,7 +218,7 @@ A global shortcut can fail to register if another application owns it. This vers
 
 ### Account data and troubleshooting
 
-Telegram sign-in records the Telegram-verified identity available to the account service. Device management sends device labels, version, connection state and config IDs/names to that service. Full config URIs, passwords and private keys are not uploaded for this device list. Phone sharing remains optional in Telegram.
+Telegram sign-in records the Telegram-verified identity available to the account service. Device management sends device labels, version, connection state and config IDs/names to that service. Full config URIs, passwords and private keys are not uploaded for this device list. Phone notification sharing and message previews require separate opt-ins in IBOX.
 
 If official Telegram sign-in in 2.3.2 connected you to the wrong account, sign out from Profiles once and sign in again. Restart applications that cached an earlier system proxy, or check TUN mode. For split-routing issues, review Routing and DNS settings and include the error text, app version and OS in your report.
 
@@ -215,5 +227,5 @@ Windows includes **IBOX - Emergency network restore** in Start. Report issues on
 ### Changes and license
 
 - [2.3.4 compared with 2.3.2, Persian and English](release-notes/2.3.4.md)
-- [2.3.6 release notes, English](release-notes/2.3.6.en.txt)
+- [2.3.7 release notes, English](release-notes/2.3.7.en.txt)
 - [Project license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt)

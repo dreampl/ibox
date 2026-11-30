@@ -26,7 +26,7 @@ internal sealed class EasySetupView : Grid
     private bool _busy;
     private bool _finishing;
     private bool Reduced => _services.Settings.Current.Ui.ReduceMotion || !SystemParameters.ClientAreaAnimation;
-    private readonly StackPanel _stage = new() { MaxWidth = 560, Margin = new Thickness(28), VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _stage = new() { MaxWidth = 960, Margin = new Thickness(24), VerticalAlignment = VerticalAlignment.Center };
 
     private EasySetupView(AppServices services, MainViewModel main)
     {
@@ -35,7 +35,7 @@ internal sealed class EasySetupView : Grid
         _hero.Reduced = services.Settings.Current.Ui.ReduceMotion;
         _stage.Children.Add(_hero);
         _actions.SizeChanged += (_,_) => { foreach (Button tile in _actions.Children) { tile.Width = tile.Height = Math.Max(72, Math.Min(156, _actions.ActualWidth / 3 - 12)); } };
-        Children.Add(new ScrollViewer { Content = _stage, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center });
+        Children.Add(new Viewbox { Child = _stage, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         _step.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
         _stage.Children.Add(_step); _stage.Children.Add(_body);
         if (services.Ibox.SignedIn) { _ = ImportAccountAsync(); }
@@ -54,25 +54,26 @@ internal sealed class EasySetupView : Grid
         _finishing = true;
         _body.Children.Clear(); _step.Text = "IBOX";
         _stage.Children[0].Visibility = Visibility.Collapsed;
+        foreach (var footer in _stage.Children.OfType<Button>()) { footer.Visibility = Visibility.Collapsed; }
         _step.Foreground = Brushes.LightGray;
         _step.HorizontalAlignment = HorizontalAlignment.Center;
         Background = new SolidColorBrush(Color.FromRgb(12, 13, 16));
-        var welcome = new TextBlock { Text = "Welcome", FontSize = 54, FontWeight = FontWeights.Light, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,20,0,22) };
+        var welcome = new TextBlock { Text = "Welcome", FontSize = 64, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,20,0,22) };
         AddBody(welcome);
         if (!Reduced)
         {
-            welcome.BeginAnimation(OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(900)));
-            var blur = new BlurEffect { Radius = 12 }; welcome.Effect = blur;
-            blur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(12,0,TimeSpan.FromMilliseconds(1100)));
+            welcome.BeginAnimation(OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(1900)));
+            var blur = new BlurEffect { Radius = 18 }; welcome.Effect = blur;
+            blur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(18,0,TimeSpan.FromMilliseconds(2300)));
         }
         try
         {
-            await Task.Delay(3000, _services.Lifetime);
+            await Task.Delay(5300, _services.Lifetime);
             var status = Hint("Applying your settings…"); status.Foreground = Brushes.LightGray; status.HorizontalAlignment = HorizontalAlignment.Center; _body.Children.Add(status);
             await ReloadAsync();
             _services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } });
             _services.Ibox.MarkSignInOffered();
-            await Task.Delay(650, _services.Lifetime);
+            await Task.Delay(1000, _services.Lifetime);
             _main.Navigate(choose ? _main.Servers : _main.Dashboard);
             await MainWindow.Current!.FinishSetupAsync(this);
         }
@@ -105,13 +106,35 @@ internal sealed class EasySetupView : Grid
             {
                 _services.Ibox.SignIn(result);
                 _ = ImportAccountAsync();
-            }, null);
+            }, null, autoStart: true);
             AddBody(form);
             AddBody(Button("Continue without Telegram", () => Sources(), primary: false));
         });
         AddBody(login);
+        if (!_stage.Children.OfType<Button>().Any())
+        {
+            var advanced = new Button { Content = "Advanced setup · appearance & language", Margin = new Thickness(0,14,0,0) };
+            advanced.Click += (_,_) => Advanced(); _stage.Children.Add(advanced);
+        }
         AddBody(Button("Continue without Telegram", () => Sources(), primary: false));
         AddBody(Button("Set up later", async () => await FinishAsync(), primary: false));
+    }
+
+    private void Advanced()
+    {
+        Page(1, "Make IBOX yours", "Optional settings. Choose a theme and language, then continue.");
+        foreach (var (name, theme) in new[] { ("Dark", Domain.Settings.AppTheme.Dark), ("Light", Domain.Settings.AppTheme.Light), ("Follow system", Domain.Settings.AppTheme.System) })
+            AddBody(Button(name, () => _services.Settings.Update(s => s with { Ui = s.Ui with { Theme = theme } }), false));
+        var options = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var (name, language) in new[] { ("فارسی", "fa"), ("English", "en"), ("System language", "auto") })
+        {
+            var choice = new Button { Content = name, Margin = new Thickness(6), MinHeight = 40 };
+            choice.Click += (_,_) => _services.Settings.Update(s => s with { Ui = s.Ui with { Language = language } }); options.Children.Add(choice);
+        }
+        AddBody(options);
+        var reduce = new CheckBox { Content = "Reduce motion", IsChecked = Reduced, Margin = new Thickness(6,12,0,12) };
+        reduce.Click += (_,_) => { _services.Settings.Update(s => s with { Ui = s.Ui with { ReduceMotion = reduce.IsChecked == true } }); _hero.Reduced = Reduced; }; AddBody(reduce);
+        AddBody(Button("Continue", Account));
     }
 
     private async Task ImportAccountAsync()
@@ -180,7 +203,7 @@ internal sealed class EasySetupView : Grid
             if (count > 0) { Ready(count, "Your saved servers are ready."); }
             else { status.Text = "There are no saved servers yet."; }
         }, primary: false));
-        if (!_services.Ibox.SignedIn) { _body.Children.Add(Button("Back to Telegram sign-in", Account, primary: false)); }
+        if (!_services.Ibox.SignedIn) { AddBody(Button("Back to Telegram sign-in", Account, primary: false)); }
         AddBody(Button("Set up later", async () => await FinishAsync(), primary: false));
     }
 
@@ -226,6 +249,11 @@ internal sealed class EasySetupView : Grid
         button.Content = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Children = { glyph, words } };
         button.Width=button.Height=156; button.Margin=new Thickness(6); button.Padding=new Thickness(12); button.HorizontalAlignment=HorizontalAlignment.Center;
         button.SetResourceReference(StyleProperty,"Button.Outline"); button.SetResourceReference(Control.BackgroundProperty,"B.Card"); button.SetResourceReference(Control.ForegroundProperty,"B.Text");
+        if (label == "Sign in with Telegram")
+        {
+            button.Resources["B.Text"] = Brushes.White; button.Background = new SolidColorBrush(Color.FromRgb(32,65,100)); words.Foreground = Brushes.White;
+            ((StackPanel)button.Content).Children.Add(new TextBlock { Text = "Recommended", Foreground = Brushes.LightSkyBlue, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,6,0,0) });
+        }
         ButtonIcons.SetEnabled(button,false);
         System.Windows.Automation.AutomationProperties.SetName(button,label);
         button.Loaded += (_,_) => glyph.Morph(symbol);

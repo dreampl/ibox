@@ -143,7 +143,7 @@ public sealed class IboxAccountPage : ContentPage
         }, extra);
     }
 
-    internal View SignIn(TelegramLogin login, string why, Action<LoginResult> done, View? extra)
+    internal View SignIn(TelegramLogin login, string why, Action<LoginResult> done, View? extra, bool autoStart = false)
     {
         var state = Hint(string.Empty);
         var col = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(16) };
@@ -220,6 +220,7 @@ public sealed class IboxAccountPage : ContentPage
             col.Add(extra);
         }
 
+        if (autoStart) { col.Loaded += async (_,_) => { await Go(true); }; }
         return col;
     }
 

@@ -91,7 +91,7 @@ public static partial class BarApp
             var intro = args.Contains("--startup") || !File.Exists(Path.Combine(folder, "settings.json"));
             BuildNotches(intro);
             Wire();
-            PhoneBluetooth.Notice += notice => app.Dispatcher.BeginInvoke(() => { if (_settings.Current.PhoneNotifications) { Active()?.ShowAlert(new AiAlert("phone", "iPhone", notice.Title, notice.App + (notice.Text is null ? "" : " · " + notice.Text), null, null)); } });
+            PhoneBluetooth.Notice += async notice => { var alert=await PhoneAlertIcon.FromBluetoothAsync(notice,PhoneBluetooth.DeviceName); _ = app.Dispatcher.BeginInvoke(() => { if (_settings.Current.PhoneNotifications) { Active()?.ShowAlert(alert); } }); };
             PhoneBluetooth.Battery += level => app.Dispatcher.BeginInvoke(() =>
             {
                 foreach (var notch in Notches.Values) { notch.SetBluetoothPhoneBattery(_settings.Current.PhoneNotifications ? level : -1); }
@@ -426,7 +426,7 @@ public static partial class BarApp
 
             OnNews(eco?.News ?? []);
             foreach (var notch in Notches.Values) { notch.SetPhoneBatteries(_settings.Current.PhoneNotifications ? eco?.Phones ?? [] : []); }
-            if (_settings.Current.PhoneNotifications) { foreach (var alert in PhoneInbox.Update(eco?.Phones ?? [])) { Active()?.ShowAlert(new AiAlert("phone", "Phone", alert.Title, alert.Detail, null, null)); } }
+            if (_settings.Current.PhoneNotifications) { foreach (var alert in PhoneInbox.Update(eco?.Phones ?? [])) { Active()?.ShowAlert(new AiAlert("phone", alert.App, alert.Title, alert.Detail, PhoneAlertIcon.Read(alert.IconPng, alert.App), null) { Seconds = 12 }); } }
 
             ArmTrim();
         });

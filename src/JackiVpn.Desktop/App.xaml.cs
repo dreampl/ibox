@@ -253,7 +253,7 @@ public partial class App : System.Windows.Application
             }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
         SetupNotch();
-        PhoneBluetooth.Notice += notice => Dispatcher.BeginInvoke(() => { if (_services.Ibox.Tokens.Get("phone-bt") == "yes") { _notch?.ShowAlert(new AiAlert("phone", "iPhone", notice.Title, notice.App, null, null)); } });
+        PhoneBluetooth.Notice += async notice => { var alert=await PhoneAlertIcon.FromBluetoothAsync(notice,PhoneBluetooth.DeviceName); _ = Dispatcher.BeginInvoke(() => { if (_services.Ibox.Tokens.Get("phone-bt") == "yes") { _notch?.ShowAlert(alert); } }); };
         PhoneBluetooth.Battery += level => Dispatcher.BeginInvoke(() => _notch?.SetBluetoothPhoneBattery(level));
         if (_services.Ibox.Tokens.Get("phone-bt") == "yes" && _services.Ibox.Tokens.Get("phone-bt-id") is { Length: > 0 } phoneId) { _ = ReconnectPhoneAsync(phoneId); }
         _gameArrivals = new GameLaunchSource(name => _notch?.ShowGameStarted(name));
@@ -429,7 +429,7 @@ public partial class App : System.Windows.Application
         services.Ibox.Phone.Changed += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _notch?.SetPhoneBatteries(services.Ibox.Phone.Current);
-            foreach (var alert in _phoneInbox.Update(services.Ibox.Phone.Current)) { _notch?.ShowAlert(new AiAlert("phone", "Phone", alert.Title, alert.Detail, null, null)); }
+            foreach (var alert in _phoneInbox.Update(services.Ibox.Phone.Current)) { _notch?.ShowAlert(new AiAlert("phone", alert.App, alert.Title, alert.Detail, PhoneAlertIcon.Read(alert.IconPng, alert.App), null) { Seconds = 12 }); }
         });
         services.Ibox.LoginStateChanged += (_, state) => Dispatcher.BeginInvoke(() =>
         {

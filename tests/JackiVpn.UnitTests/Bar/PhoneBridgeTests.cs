@@ -29,6 +29,23 @@ public sealed class PhoneBridgeTests
             points.Should().OnlyContain(p => double.IsFinite(p.X) && double.IsFinite(p.Y) && p.X >= 0 && p.Y >= 0 && p.X <= 24 && p.Y <= 24);
         }
     }
+    [Theory]
+    [InlineData("فارسی", SetupSymbol.Language)]
+    [InlineData("English", SetupSymbol.Language)]
+    [InlineData("System language", SetupSymbol.Language)]
+    [InlineData("زبان سیستم", SetupSymbol.Language)]
+    [InlineData("Dark", SetupSymbol.Dark)]
+    [InlineData("Light", SetupSymbol.Light)]
+    [InlineData("Follow system", SetupSymbol.Display)]
+    public void Setup_preferences_have_their_own_icons(string label, SetupSymbol symbol) => SetupSymbols.ForLabel(label).Should().Be(symbol);
+
+    [Fact]
+    public void Clock_outline_stays_circular_between_morph_samples()
+    {
+        var outline=SetupSymbols.Points(SetupSymbol.Later).Take(115);
+        outline.Should().OnlyContain(p=>Math.Abs(Math.Sqrt(Math.Pow(p.X-12,2)+Math.Pow(p.Y-12,2))-9)<0.01);
+    }
+
     private sealed class Tokens : ISecureTokenStore
     {
         private readonly Dictionary<string,string> _tokens=[];

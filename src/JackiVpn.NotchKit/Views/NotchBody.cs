@@ -232,13 +232,13 @@ public sealed class NotchBody : FrameworkElement
         {
             var color = ActivityColors[i];
             var phase = ActivityPhase + i * 1.8;
-            var breath = 0.35 + 0.18 * Math.Sin(phase);
+            var breath = 0.58 + 0.22 * Math.Sin(phase);
             var width = BodyWidth * (0.42 + 0.25 * (1 + Math.Sin(phase * 0.7)) / 2);
             var left = (BodyWidth - width) / 2 + Math.Sin(phase * 0.45) * BodyWidth * 0.09;
-            var glow = new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, color.R, color.G, color.B), 0), new(Color.FromArgb((byte)(breath * 90), color.R, color.G, color.B), 1) }, new Point(0,0), new Point(0,1));
-            dc.DrawRectangle(glow, null, new Rect(0, Math.Max(0, BodyHeight - 11), BodyWidth, 11));
+            var glow = new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, color.R, color.G, color.B), 0), new(Color.FromArgb((byte)(breath * 140), color.R, color.G, color.B), 1) }, new Point(0,0), new Point(0,1));
+            dc.DrawRectangle(glow, null, new Rect(0, Math.Max(0, BodyHeight - 14), BodyWidth, 14));
             var edge = new LinearGradientBrush(new GradientStopCollection { new(Colors.Transparent,0), new(Color.FromArgb((byte)(breath * 255),color.R,color.G,color.B),0.5), new(Colors.Transparent,1) }, new Point(0,0), new Point(1,0));
-            dc.DrawRoundedRectangle(edge, null, new Rect(left, BodyHeight - 2.5, width, 2), 1, 1);
+            dc.DrawRoundedRectangle(edge, null, new Rect(left, BodyHeight - 3.2, width, 2.7), 1.3, 1.3);
         }
         dc.Pop();
     }

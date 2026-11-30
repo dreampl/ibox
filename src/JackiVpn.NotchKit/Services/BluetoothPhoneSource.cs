@@ -25,11 +25,22 @@ public sealed class BluetoothPhoneSource : IDisposable
     private uint _uid;
     private int _generation, _queued, _connecting;
     private string _name = "iPhone";
+    public bool IncludeText { get; set; }
+    public string DeviceName => _name;
     public event Action<PhoneNotice>? Notice;
     public event Action<int>? Battery;
     public event Action<string>? Status;
-    public static async Task<IReadOnlyList<(string Id, string Name)>> PairedAsync() =>
-        (await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true))).Select(d => (d.Id,d.Name)).ToArray();
+    private static readonly string RecentPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IBOX", "phone-recent.json");
+    private static List<string> Recent()
+    {
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<string>>(System.IO.File.ReadAllText(RecentPath))??[]; }
+        catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return []; }
+    }
+    public static async Task<IReadOnlyList<(string Id, string Name)>> PairedAsync()
+    {
+        var recent=Recent();
+        return (await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true))).OrderBy(d=>recent.IndexOf(d.Id) is var i && i>=0?i:int.MaxValue).Select(d=>(d.Id,d.Name)).ToArray();
+    }
     public async Task ConnectAsync(string id)
     {
         if (Interlocked.Exchange(ref _connecting, 1) != 0) { throw new InvalidOperationException("A Bluetooth connection is already in progress. Wait, then retry."); }
@@ -60,6 +71,7 @@ public sealed class BluetoothPhoneSource : IDisposable
                     if ((_battery.CharacteristicProperties & GattCharacteristicProperties.Notify) != 0) { _battery.ValueChanged += OnBattery; await Subscribe(_battery); }
                 }
             }
+            try { var recent=Recent(); recent.Remove(id); recent.Insert(0,id); System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(RecentPath)!); System.IO.File.WriteAllText(RecentPath,System.Text.Json.JsonSerializer.Serialize(recent.Take(16))); } catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException) { }
             Status?.Invoke("Connected to " + _name + ". Battery appears only if the phone exposes it.");
         }
         catch { if (generation == _generation) { Disconnect(); } throw; }
@@ -93,7 +105,7 @@ public sealed class BluetoothPhoneSource : IDisposable
             lock (_responseGate) { _uid = uid; _buffer.Clear(); _pending = pending; }
             using var writer = new DataWriter(); writer.WriteBytes(AncsProtocol.Request(uid));
             if (await _control.WriteValueAsync(writer.DetachBuffer(), GattWriteOption.WriteWithResponse) != GattCommunicationStatus.Success) { return; }
-            var notice = await pending.Task.WaitAsync(TimeSpan.FromSeconds(6)); if (generation == _generation) { Notice?.Invoke(notice with { Text = null }); }
+            var notice = await pending.Task.WaitAsync(TimeSpan.FromSeconds(6)); if (generation == _generation) { Notice?.Invoke(notice with { Text = IncludeText ? notice.Text : null }); }
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or System.Runtime.InteropServices.COMException or InvalidOperationException or ObjectDisposedException) { Status?.Invoke("Notification details unavailable. Check iPhone sharing permission."); }
         finally { lock (_responseGate) { _pending = null; } _requests.Release(); Interlocked.Decrement(ref _queued); }

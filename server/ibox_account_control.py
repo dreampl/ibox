@@ -106,7 +106,10 @@ def handle(ibox, operation, req, key, session):
                         continue
                     if not -30 <= time.time() - at <= 120:
                         continue
-                    clean.append(dict(id=text(n.get('id'), 100), app=text(n.get('app'), 80), title=text(n.get('title'), 160), text=text(n.get('text'), 240) or None, at=iso(at)))
+                    icon = n.get('icon_png')
+                    if not isinstance(icon, str) or len(icon) > 16384 or not icon.startswith('iVBORw0KGgo'):
+                        icon = None
+                    clean.append(dict(app_name=text(n.get('app_name'), 80) or None, icon_png=icon, id=text(n.get('id'), 100), app=text(n.get('app'), 80), title=text(n.get('title'), 160), text=text(n.get('text'), 240) or None, at=iso(at)))
                 level = phone.get('battery')
                 _phones[me] = dict(uid=uid, seen=time.time(), battery=level if type(level) is int and 0 <= level <= 100 else None, charging=phone.get('charging') is True, notices=clean)
             else:

@@ -43,9 +43,10 @@ public sealed class SubscriptionDrawerTests
             Click("Add and continue");
             Assert.Contains(root.GetLogicalDescendants().OfType<TextBlock>(), text => text.Text == "Paste a link first.");
             root.Measure(new Size(1024, 700)); root.Arrange(new Rect(0, 0, 1024, 700));
-            Assert.All(root.GetLogicalDescendants().OfType<TextBox>(), box => Assert.True(box.Bounds.Width <= 560));
+            Assert.All(root.GetLogicalDescendants().OfType<TextBox>(), box => Assert.True(box.Bounds.Width <= 880));
             var tiles = root.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().Single();
             Assert.Equal(3, tiles.Columns);
+            Assert.DoesNotContain(root.GetLogicalDescendants(), control => control is ScrollViewer);
             Assert.All(tiles.Children.OfType<Button>(), tile => Assert.Equal(tile.Width, tile.Height));
             Click("Back");
             Assert.NotNull(Find("Sign in with Telegram"));

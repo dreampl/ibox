@@ -47,7 +47,7 @@
                     <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoCheck}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Text="Check for updates automatically" Style="{StaticResource Text.Label}" />
-                            <TextBlock Text="Every few hours from connect.jackiairline.ir. Updates are signed; nothing is installed without your OK." Style="{StaticResource Text.Hint}" />
+                            <TextBlock Text="IBOX relay first, official GitHub fallback. Signed downloads resume in-app; a data backup is saved before installation." Style="{StaticResource Text.Hint}" />
                         </StackPanel>
                     </CheckBox>
                 </StackPanel>

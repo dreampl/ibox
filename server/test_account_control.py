@@ -33,6 +33,17 @@ class AccountControlTests(unittest.TestCase):
         self.call('pulse', {'platform': 'Linux', 'receive_phone': True}, self.other)
         self.assertEqual(self.call('state', session=self.other)[1]['phones'], [])
 
+    def test_phone_app_icons_are_bounded_and_names_are_preserved(self):
+        now = api.iso(time.time())
+        icon = 'iVBORw0KGgo' + 'A' * 100
+        notices = [dict(id='one', app='org.telegram', app_name='Telegram', title='Sender', text='Preview', icon_png=icon, at=now), dict(id='large', icon_png=icon * 200, at=now)]
+        self.call('pulse', {'platform': 'Android', 'phone': {'notices': notices}}, self.b)
+        self.call('pulse', {'platform': 'Windows', 'receive_phone': True}, self.a)
+        result = self.call('state')[1]['phones'][0]['notices']
+        self.assertEqual(result[0]['app_name'], 'Telegram')
+        self.assertEqual(result[0]['icon_png'], icon)
+        self.assertIsNone(result[1]['icon_png'])
+
     def test_disabling_sharing_and_revocation_remove_phone_visibility(self):
         self.call('pulse', {'platform': 'Windows', 'receive_phone': True}, self.a)
         self.call('pulse', {'platform': 'Android', 'phone': {'notices': []}}, self.b)

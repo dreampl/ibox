@@ -253,9 +253,13 @@ public sealed class LinuxServices : IAsyncDisposable
 
     public ConnectionOrchestrator Orchestrator { get; }
 
+    public Infrastructure.Updates.UpdateMonitor Updates { get; private set; } = null!;
+
     public async Task InitializeAsync(CancellationToken ct)
     {
         await Settings.LoadAsync(ct).ConfigureAwait(false);
+        var updatesLog = _loggerFactory.CreateLogger("IBOX.Updates");
+        Updates = new(new Infrastructure.Updates.AppUpdateService(updatesLog), () => Settings.Current.Updates, typeof(LinuxServices).Assembly.GetName().Version ?? new Version(0,0,0), File.Exists("/var/lib/dpkg/info/jackivpn.list") ? "linux" : "linux-tar", null, updatesLog);
         await Accounts.InitializeAsync(ct).ConfigureAwait(false);
         if (Settings.Current.Routing is { Rules.Count: 0, Preset: Domain.Routing.RoutingPreset.Rule or Domain.Routing.RoutingPreset.IranFriendly } routing)
         {
@@ -328,6 +332,7 @@ public sealed class LinuxServices : IAsyncDisposable
         await Accounts.SaveActiveAsync(CancellationToken.None).ConfigureAwait(false);
         await Agent.DisposeAsync().ConfigureAwait(false);
         Ibox.Dispose();
+        Updates?.Service.Dispose();
         await RoutingEditor.DisposeAsync().ConfigureAwait(false);
         await Usage.DisposeAsync().ConfigureAwait(false);
         await Orchestrator.DisposeAsync().ConfigureAwait(false);

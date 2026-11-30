@@ -40,7 +40,7 @@ internal enum NotchPanel
 /// </summary>
 public sealed partial class NotchWindow
 {
-    private const double AlertHeight = 88;
+    private const double AlertHeight = 116;
     private const double AskWidth = 500;
     private static readonly TimeSpan ArmDelay = TimeSpan.FromMilliseconds(650);
 
@@ -52,7 +52,7 @@ public sealed partial class NotchWindow
     private readonly ScaleTransform _alertIconPop = new(1, 1);
     private readonly TextBlock _alertApp = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _alertTitle = new() { FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _alertBody = new() { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32 };
+    private readonly TextBlock _alertBody = new() { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 54 };
     private readonly Queue<AiAlert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
     private AiAlert? _alertShown;
@@ -66,7 +66,7 @@ public sealed partial class NotchWindow
     private readonly TextBlock _askTitle = new() { FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 9, 0, 7), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _askDetail = new() { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 240, FlowDirection = FlowDirection.LeftToRight };
     private readonly Border _askDetailBox = new() { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Background = new SolidColorBrush(Color.FromRgb(0x16, 0x1B, 0x26)) };
-    private readonly TextBlock _askNote = new() { FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32 };
+    private readonly TextBlock _askNote = new() { FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 54 };
     private readonly StackPanel _askButtons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
     private readonly ScaleTransform _askClock = new(1, 1);
     private readonly List<PendingAsk> _asks = [];
