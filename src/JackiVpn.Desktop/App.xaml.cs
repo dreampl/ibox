@@ -37,6 +37,9 @@ public partial class App : System.Windows.Application
     private bool _switching;
     private MainViewModel? _vm;
     private ActivityDetector? _activity;
+    internal BluetoothPhoneSource PhoneBluetooth { get; } = new();
+    private GameLaunchSource? _gameArrivals;
+    private readonly Domain.Bar.PhoneInbox _phoneInbox = new();
     private int _exiting;
     private StartupSplash? _splash;
 
@@ -250,6 +253,10 @@ public partial class App : System.Windows.Application
             }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
         SetupNotch();
+        PhoneBluetooth.Notice += async notice => { var alert=await PhoneAlertIcon.FromBluetoothAsync(notice,PhoneBluetooth.DeviceName); _ = Dispatcher.BeginInvoke(() => { if (_services.Ibox.Tokens.Get("phone-bt") == "yes") { _notch?.ShowAlert(alert); } }); };
+        PhoneBluetooth.Battery += level => Dispatcher.BeginInvoke(() => _notch?.SetBluetoothPhoneBattery(level));
+        if (_services.Ibox.Tokens.Get("phone-bt") == "yes" && _services.Ibox.Tokens.Get("phone-bt-id") is { Length: > 0 } phoneId) { _ = ReconnectPhoneAsync(phoneId); }
+        _gameArrivals = new GameLaunchSource(name => _notch?.ShowGameStarted(name));
         _activity = new ActivityDetector(_services.Orchestrator, _services.LoggerFactory.CreateLogger("JackiVpn.Activity")) { GameChanged = _services.Traffic.ReportGame };
         _activity.Start();
         if (recovered)
@@ -337,6 +344,11 @@ public partial class App : System.Windows.Application
     private Services.AiAssistants? _assistants;
 
     /// <summary>The notch follows its setting (Settings page or tray menu) and mirrors the connection.</summary>
+    private async Task ReconnectPhoneAsync(string id)
+    {
+        try { await PhoneBluetooth.ConnectAsync(id); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { _vm?.ShowToast("Phone not connected", "Open Devices & Nex Family → iPhone Bluetooth to reconnect."); }
+    }
     private void SetupNotch()
     {
         if (_services is null || _tray is null || _vm is null)
@@ -414,6 +426,11 @@ public partial class App : System.Windows.Application
         services.Traffic.Changed += (_, _) => Dispatcher.BeginInvoke(Mirror);
         services.Agent.NotchYieldChanged += (_, _) => Dispatcher.BeginInvoke(() => Sync(services.Settings.Current.Ui.Notch));
         Sync(services.Settings.Current.Ui.Notch);
+        services.Ibox.Phone.Changed += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            _notch?.SetPhoneBatteries(services.Ibox.Phone.Current);
+            foreach (var alert in _phoneInbox.Update(services.Ibox.Phone.Current)) { _notch?.ShowAlert(new AiAlert("phone", alert.App, alert.Title, alert.Detail, PhoneAlertIcon.Read(alert.IconPng, alert.App), null) { Seconds = 12 }); }
+        });
         services.Ibox.LoginStateChanged += (_, state) => Dispatcher.BeginInvoke(() =>
         {
             var alert = new Services.AiAlert(Domain.Agent.NotchSources.Telegram, "Telegram", state.Title, state.Detail, Services.BrandIcons.Telegram, null)
@@ -695,6 +712,8 @@ public partial class App : System.Windows.Application
 
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _activity?.Dispose();
+        _gameArrivals?.Dispose();
+        PhoneBluetooth.Dispose();
         _notch?.Close();
         _notch = null;
         if (_window is not null)

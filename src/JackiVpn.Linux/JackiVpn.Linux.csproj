@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <None Include="..\..\assets\rulesets\*.srs" Link="rulesets-seed\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="phone_ble.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -161,7 +161,7 @@ static int UpdateFeed(string[] args)
     var version = Option(args, "--version") ?? throw new InstallException("--version is required.");
     var keyPath = Option(args, "--key") ?? throw new InstallException("--key <private.pem> is required.");
     var output = Option(args, "--out") ?? throw new InstallException("--out <dir> is required.");
-    var baseUrl = (Option(args, "--base-url") ?? "https://connect.jackiairline.ir/update").TrimEnd('/');
+    var baseUrl = (Option(args, "--base-url") ?? "https://sub.jackidrive.ir:2083/sub/_dl/ibox").TrimEnd('/');
     if (!Version.TryParse(version, out _))
     {
         throw new InstallException("--version must look like 1.2.3.");
@@ -197,7 +197,11 @@ static int UpdateFeed(string[] args)
             ["arm64-v8a"] = Asset($"IBOX-{version}-android-arm64-v8a.apk"),
             ["armeabi-v7a"] = Asset($"IBOX-{version}-android-armeabi-v7a.apk"),
             ["x86_64"] = Asset($"IBOX-{version}-android-x86_64.apk"),
-        });
+        }, new Dictionary<string, JackiVpn.Infrastructure.Updates.AppUpdateAsset>
+        {
+            ["deb"] = Asset($"ibox_{version}_amd64.deb"),
+            ["tar.gz"] = Asset($"ibox-{version}-linux-x64.tar.gz"),
+        }, Asset($"IBAR-{version}-win-x64.msi"));
     var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(feed, new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     var signature = JackiVpn.Infrastructure.Updates.AppUpdateService.Sign(bytes, File.ReadAllText(keyPath));
     if (JackiVpn.Infrastructure.Updates.AppUpdateService.Verify(bytes, Convert.FromBase64String(signature), ProductInfo.UpdatePublicKeyPem) is null)

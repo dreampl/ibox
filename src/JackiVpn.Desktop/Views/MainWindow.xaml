@@ -173,6 +173,7 @@
                             ToolTip="Light / dark" AutomationProperties.Name="Light or dark theme" />
                     <Button Style="{StaticResource Button.Round}" Content="&#xE8C7;" Command="{Binding OpenSubscriptionCommand}" Margin="12,0,0,0" Visibility="{Binding IboxSignedIn, Converter={StaticResource Bool2Vis}}"
                             ToolTip="My subscription (Telegram account)" AutomationProperties.Name="My subscription" />
+                    <Button Style="{StaticResource Button.Round}" Content="&#xE772;" Command="{Binding ManageAccountCommand}" Margin="12,0,0,0" ToolTip="Devices &amp; Nex Family" Visibility="{Binding IboxSignedIn, Converter={StaticResource Bool2Vis}}" />
                     <v:MusicHeader x:Name="MusicHeader" Margin="12,0,0,0" Visibility="{Binding IboxSignedIn, Converter={StaticResource Bool2Vis}}" />
                     <Button Style="{StaticResource Button.Round}" Content="&#xE73F;" Command="{Binding ShowMiniCommand}" Margin="12,0,0,0"
                             ToolTip="Mini view" AutomationProperties.Name="Mini view" />
@@ -191,51 +192,18 @@
             <Grid x:Name="PageHost" Grid.Row="1" Focusable="False" />
         </Grid>
 
-        <!-- Update banner: slides in from the top when a new version is available. -->
-        <Border Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="16,10" CornerRadius="14"
-                MaxWidth="720" Background="{DynamicResource B.Card}"
-                DataContext="{Binding Update}" RenderTransformOrigin="0.5,0">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Setter Property="RenderTransform"><Setter.Value><TranslateTransform Y="-20" /></Setter.Value></Setter>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding ShowBanner}" Value="True">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <DataTrigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="-24" To="0" Duration="0:0:0.45">
-                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.35" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.3" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </DataTrigger.EnterActions>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}" />
-                <StackPanel Grid.Column="1" Margin="12,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Notes}" Style="{StaticResource Text.Hint}" TextTrimming="CharacterEllipsis" MaxWidth="380" HorizontalAlignment="Left" />
-                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4" Margin="0,6,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource Bool2Vis}}" />
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Hint}" Visibility="{Binding Status, Converter={StaticResource Null2Vis}}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Skip" Style="{StaticResource Button.Ghost}" Command="{Binding SkipCommand}" Margin="0,0,4,0" />
-                    <Button Content="Later" Style="{StaticResource Button.Ghost}" Command="{Binding LaterCommand}" Margin="0,0,8,0" />
-                    <Button Content="Update now" Style="{StaticResource Button.Primary}" Command="{Binding InstallCommand}" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <Button Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="0"
+                DataContext="{Binding Update}" Command="{Binding ReviewCommand}" Visibility="{Binding ShowBanner, Converter={StaticResource Bool2Vis}}"
+                Style="{StaticResource Button.Bare}" AutomationProperties.Name="Review the new IBOX release">
+            <Border Background="{DynamicResource B.Card}" CornerRadius="18" Padding="18,14" BorderThickness="1" BorderBrush="{DynamicResource B.AccentSoft}">
+                <Grid MaxWidth="660">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="IBOX" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="SemiBold"/><TextBlock Text="{Binding Source}" Style="{StaticResource Text.Hint}"/></StackPanel>
+                    <TextBlock Grid.Column="2" Text="Explore release  →" Margin="20,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.Accent}"/>
+                </Grid>
+            </Border>
+        </Button>
 
         <!-- In-app toasts -->
         <ItemsControl Grid.Column="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,22"

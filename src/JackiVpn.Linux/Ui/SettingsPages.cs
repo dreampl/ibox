@@ -942,7 +942,8 @@ public sealed class AboutPage(Shell shell) : Page(shell)
                         Hint("Data folder: " + S.DataDir),
                     },
                 }),
-                Section("Privacy", null, Caption("No accounts, no telemetry. Subscription links and credentials are stored encrypted on this computer; logs are redacted.")),
+                Section("Updates", "Signed relay downloads with GitHub fallback", Ghost("Explore releases", () => Shell.ShowDrawer("IBOX releases", new UpdateReviewView(Shell)))),
+                Section("Privacy", null, Caption("Telegram sign-in is optional. Subscription links and credentials are stored encrypted on this computer; logs are redacted.")),
                 Section("Components", null, components),
             },
         };

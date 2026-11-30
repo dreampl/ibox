@@ -49,6 +49,33 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => UpdateOnScreen();
     }
 
+    private FrameworkElement? _setup;
+    public void ShowSetup(FrameworkElement view)
+    {
+        if (_setup is not null) { return; }
+        CloseDrawer();
+        _setup = view; Panel.SetZIndex(DrawerLayer, 400);
+        System.Windows.Input.KeyboardNavigation.SetTabNavigation(view, System.Windows.Input.KeyboardNavigationMode.Cycle);
+        Grid.SetColumnSpan(view, 2); Panel.SetZIndex(view, 300);
+        ((Grid)Content).Children.Add(view);
+        view.Focusable = true; view.Focus();
+    }
+    public async System.Threading.Tasks.Task FinishSetupAsync(FrameworkElement view)
+    {
+        if (!ReferenceEquals(_setup, view)) { return; }
+        var root = (Grid)Content;
+        if (SystemParameters.ClientAreaAnimation && !Motion.Reduced)
+        {
+            foreach (UIElement element in root.Children)
+            {
+                if (!ReferenceEquals(element, view)) { element.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(650)) { BeginTime = TimeSpan.FromMilliseconds(Grid.GetColumn(element) * 100) }); }
+            }
+            view.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(500)));
+            await System.Threading.Tasks.Task.Delay(520);
+        }
+        root.Children.Remove(view); _setup = null;
+    }
+
     public void OpenDrawer(string title, object content, Action? closed = null, bool retain = false, bool edgeToEdge = false, double width = 560)
     {
         CloseDrawer();

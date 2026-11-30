@@ -433,10 +433,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         UpdateStatus = L.Get("Upd_Installing");
         try
         {
-            // The browser downloads the APK and Android installs it. The app asks for no install permission (one of
-            // the signals Play Protect weighs for apps from outside the store); Android itself only accepts the
-            // update when it is signed with the same key as the installed app. The URL comes from the signed feed.
-            await Launcher.Default.OpenAsync(new Uri(update.Asset.Url));
+            if (update.BrowserOnly) { await Launcher.Default.OpenAsync(new Uri(update.Asset.Url)); return; }
+            var directory=Path.Combine(FileSystem.CacheDirectory,"updates");
+            UpdateStatus=L.Get("Upd_Downloading");
+            var file=await _s.Updates.Service.DownloadAsync(update,directory,new Progress<double>(p=>UpdateProgress=p),_s.Lifetime);
+            UpdateStatus=L.IsPersian?"در حال تهیهٔ پشتیبان…":"Backing up your data…";
+            await UpdateDataBackup.CreateAsync(_s.DataDir,Path.Combine(_s.DataDir,"updates"),_s.Lifetime);
+            if (OperatingSystem.IsAndroidVersionAtLeast(26) && global::Android.App.Application.Context.PackageManager?.CanRequestPackageInstalls()!=true)
+            {
+                var intent=new global::Android.Content.Intent(global::Android.Provider.Settings.ActionManageUnknownAppSources,global::Android.Net.Uri.Parse("package:"+global::Android.App.Application.Context.PackageName));
+                intent.AddFlags(global::Android.Content.ActivityFlags.NewTask); global::Android.App.Application.Context.StartActivity(intent);
+                UpdateStatus=L.Get("Upd_AllowInstall"); return;
+            }
+            UpdateStatus=L.Get("Upd_Installing");
+            await Launcher.Default.OpenAsync(new OpenFileRequest { File=new ReadOnlyFile(file,"application/vnd.android.package-archive") });
         }
         catch (Exception ex) when (ex is AppUpdateException or IOException or OperationCanceledException or UnauthorizedAccessException or UriFormatException)
         {

@@ -20,6 +20,8 @@ namespace JackiVpn.Desktop.ViewModels;
 public sealed partial class UpdateViewModel : ObservableObject
 {
     private readonly AppServices _s;
+    private System.Threading.CancellationTokenSource? _download;
+    [ObservableProperty] private bool _notesPersian;
 
     [ObservableProperty] private bool _isChecking;
     [ObservableProperty] private bool _isDownloading;
@@ -30,6 +32,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     public UpdateViewModel(AppServices services)
     {
         _s = services;
+        _notesPersian = services.Settings.Current.Ui.Language == "fa" || services.Settings.Current.Ui.Language == "auto" && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
         services.Updates.Changed += (_, _) => Ui.Post(Refresh);
         services.Settings.Changed += (_, _) => Ui.Post(() => OnPropertyChanged(nameof(AutoCheck)));
     }
@@ -45,7 +48,14 @@ public sealed partial class UpdateViewModel : ObservableObject
 
     public string Title => Available is { } a ? $"IBOX {a.VersionText} is available" : "IBOX is up to date";
 
-    public string Notes => Available?.Notes(persian: false) ?? string.Empty;
+    public string Notes => Available?.Notes(NotesPersian) ?? string.Empty;
+    public string Source => Available?.SourceName ?? "IBOX relay";
+    public string ActionTitle => Available?.BrowserOnly == true ? (NotesPersian ? "دانلود از GitHub" : "Download from GitHub") : (NotesPersian ? "دانلود و نصب" : "Download & install");
+    public string SizeText => Available is { BrowserOnly: false } a ? $"{a.Asset.Size / 1048576d:0.0} MB" : (NotesPersian ? "دانلود در مرورگر" : "Browser download");
+    public System.Collections.Generic.IReadOnlyList<string> NoteItems => ReleaseNotes.Items(Notes);
+    partial void OnNotesPersianChanged(bool value) { OnPropertyChanged(nameof(Notes)); OnPropertyChanged(nameof(NoteItems)); OnPropertyChanged(nameof(ActionTitle)); }
+    [RelayCommand] private void Review() => Views.UpdateReviewView.Show(this);
+    [RelayCommand] private void CancelDownload() => _download?.Cancel();
 
     public bool AutoCheck
     {
@@ -66,6 +76,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowBanner));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Notes));
+        OnPropertyChanged(nameof(Source)); OnPropertyChanged(nameof(SizeText)); OnPropertyChanged(nameof(ActionTitle)); OnPropertyChanged(nameof(NoteItems));
         OnPropertyChanged(nameof(LastCheckText));
     }
 
@@ -93,7 +104,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Later() => Dismissed = true;
+    private void Later() { Dismissed = true; Views.MainWindow.Current?.CloseDrawer(); }
 
     [RelayCommand]
     private void Skip()
@@ -114,6 +125,14 @@ public sealed partial class UpdateViewModel : ObservableObject
             return;
         }
 
+        if (update.BrowserOnly)
+        {
+            try { Process.Start(new ProcessStartInfo(update.Asset.Url) { UseShellExecute = true }); Status = "GitHub download opened in your browser."; }
+            catch (System.ComponentModel.Win32Exception) { Status = "Could not open the browser. " + update.Asset.Url; }
+            return;
+        }
+        _download?.Dispose(); _download = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(_s.Lifetime);
+        var ct = _download.Token;
         IsDownloading = true;
         Progress = 0;
         Status = "Downloading…";
@@ -121,10 +140,14 @@ public sealed partial class UpdateViewModel : ObservableObject
         {
             var dir = Path.Combine(_s.Paths.UserDataRoot, "updates");
             var progress = new Progress<double>(p => Progress = p);
-            var file = await Task.Run(() => _s.Updates.Service.DownloadAsync(update, dir, progress, _s.Lifetime));
+            var file = await Task.Run(() => _s.Updates.Service.DownloadAsync(update, dir, progress, ct));
+
+            Status = NotesPersian ? "در حال تهیهٔ نسخهٔ پشتیبان داده‌ها…" : "Backing up your data…";
+            if (!ConnectionStateRules.IsIdle(_s.Orchestrator.State)) { await _s.Orchestrator.DisconnectAsync(); }
+            await UpdateDataBackup.CreateAsync(_s.Paths.UserDataRoot, dir, ct);
 
             // Hold the verified file open (read-only sharing) so nothing can swap it before Windows Installer reads it.
-            var guard = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var guard = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             Status = "Installing… Windows will ask for permission.";
             if (!ConnectionStateRules.IsIdle(_s.Orchestrator.State))
             {
@@ -139,7 +162,7 @@ public sealed partial class UpdateViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is AppUpdateException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or OperationCanceledException)
         {
-            Status = ex is System.ComponentModel.Win32Exception ? "Installation was cancelled." : SecretRedactor.Redact(ex.Message);
+            Status = ex is OperationCanceledException ? "Download paused. You can resume it later." : ex is System.ComponentModel.Win32Exception ? "Installation was cancelled." : SecretRedactor.Redact(ex.Message);
         }
         finally
         {

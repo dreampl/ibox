@@ -65,7 +65,9 @@ public static class ProductInfo
     /// App update feed: <c>latest.json</c> plus <c>latest.json.sig</c> (ECDSA P-256 over the exact file bytes).
     /// Installers are only accepted from HTTPS URLs on the official domains and only with the signed SHA-256.
     /// </summary>
-    public const string UpdateFeedUrl = "https://connect.jackiairline.ir/update/latest.json";
+    public const string GitHubReleasesApi = "https://api.github.com/repos/dreampl/ibox/releases/latest";
+    public const string GitHubReleasesPage = "https://github.com/dreampl/ibox/releases";
+    public const string UpdateFeedUrl = "https://sub.jackidrive.ir:2083/sub/_dl/ibox/latest.json";
 
     /// <summary>Public half of the release signing key (the private key never leaves the release machine).</summary>
     public const string UpdatePublicKeyPem = """

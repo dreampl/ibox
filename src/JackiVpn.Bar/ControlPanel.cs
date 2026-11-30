@@ -51,6 +51,10 @@ public sealed class ControlPanel : Window
         var root = new StackPanel { Margin = new Thickness(18) };
         root.Children.Add(new TextBlock { Text = "IBAR", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = _fg, Margin = new Thickness(0, 0, 0, 12) });
 
+        var phone = Card("Phone", "Read summaries on the notch. Android uses IBOX; iPhone uses paired Bluetooth. Notification content is not saved by IBAR.");
+        phone.Children.Add(new PhoneLinkView(BarApp.PhoneBluetooth, s.PhoneNotifications, value => _settings.Update(x => x with { PhoneNotifications = value }), id => _settings.Update(x => x with { BluetoothPhoneId = id })));
+        root.Children.Add(Wrap(phone));
+
         // Glass.
         var glass = Card(T.S("Glass"), T.S("Real glass bends what is behind the open notch, on the GPU, only when it changes."));
         var levels = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 6) };
@@ -89,6 +93,7 @@ public sealed class ControlPanel : Window
         hooks.Children.Add(Toggle(() => AgentHooksSetup.ClaudeConnected, "Claude Code", AgentHooksSetup.ConnectClaude, AgentHooksSetup.DisconnectClaude, note));
         hooks.Children.Add(Toggle(() => AgentHooksSetup.CodexConnected, "Codex", AgentHooksSetup.ConnectCodex, AgentHooksSetup.DisconnectCodex, note));
         tools.Children.Add(hooks);
+        tools.Children.Add(new TextBlock { Text = "After updating, reconnect Claude Code hooks to enable multiple-choice questions. Codex permission requests support Allow / Deny; general Codex questions are answered in Codex.", Foreground = _muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,6,0,6) });
         tools.Children.Add(note);
         root.Children.Add(Wrap(tools));
 

@@ -34,6 +34,7 @@ public static class ButtonIcons
 
     private static string? IconFor(string text)
     {
+        if (text.Contains("without Telegram", StringComparison.OrdinalIgnoreCase)) { return null; }
         if (text.Contains("Telegram", StringComparison.OrdinalIgnoreCase) || text == "Use the IBOX bot instead") { return "telegram"; }
         if (text.StartsWith("Add", StringComparison.OrdinalIgnoreCase)) { return "add"; }
         if (text.Contains("Import", StringComparison.OrdinalIgnoreCase) || text.StartsWith("From file", StringComparison.OrdinalIgnoreCase)) { return "import"; }

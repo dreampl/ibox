@@ -130,8 +130,11 @@ public sealed class Shell : Window, INotificationSink
     private bool _closing;
     private readonly StartupMark _startupMark = new();
     private bool _showingSplash = true;
+    internal BluetoothPhoneClient PhoneBluetooth { get; } = new();
+    private readonly Domain.Bar.PhoneInbox _phoneInbox = new();
     private readonly Grid _drawer = new() { IsVisible = false };
     private Action? _drawerClosed;
+    private ContentControl? _drawerBody;
 
     public Shell()
     {
@@ -159,7 +162,9 @@ public sealed class Shell : Window, INotificationSink
             }
 
             _pages = CreatePages();
+            if (_setup?.Parent is Panel oldRoot) { oldRoot.Children.Remove(_setup); }
             BuildChrome();
+            if (_setup is not null && Content is Grid tourRoot) { Grid.SetColumnSpan(_setup,2); tourRoot.Children.Add(_setup); _setup.RefreshAppearance(); }
             Navigate(_pages[Math.Max(0, index)]);
         };
         Services.Orchestrator.StatusChanged += (_, st) => Dispatcher.UIThread.Post(() => ShowStatus(st));
@@ -401,6 +406,9 @@ public sealed class Shell : Window, INotificationSink
             Margin = new Thickness(12, 0, 0, 0),
             Children = { _title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Margin = new Thickness(0, 4, 0, 0), Children = { _taglineDot, _tagline } } },
         };
+        _releaseChip = Ghost("Explore release", () => ShowDrawer("IBOX releases", new UpdateReviewView(this)));
+        _releaseChip.IsVisible = Services.Updates?.ShouldOffer == true;
+        _releaseChip.Margin = new Thickness(0,0,12,0); right.Children.Insert(0,_releaseChip);
         var top = new DockPanel { Margin = new Thickness(20, 24, 30, 10) };
         DockPanel.SetDock(right, Dock.Right);
         top.Children.Add(right);
@@ -477,7 +485,8 @@ public sealed class Shell : Window, INotificationSink
         header.Children.Add(T(title, 22, FontWeight.SemiBold));
         DockPanel.SetDock(header, Dock.Top);
         panel.Children.Add(header);
-        panel.Children.Add(content);
+        _drawerBody = new ContentControl { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        panel.Children.Add(_drawerBody);
         _drawer.Children.Add(backdrop);
         _drawer.Children.Add(new Border { Width = 560, MaxWidth = Width - 120, HorizontalAlignment = HorizontalAlignment.Right, Background = B(CardBg), Padding = new Thickness(24), Child = panel });
         _drawer.IsVisible = true;
@@ -487,6 +496,7 @@ public sealed class Shell : Window, INotificationSink
     public void CloseDrawer()
     {
         _drawer.IsVisible = false;
+        if (_drawerBody is not null) { _drawerBody.Content = null; _drawerBody = null; }
         _drawer.Children.Clear();
         var closed = _drawerClosed;
         _drawerClosed = null;
@@ -546,9 +556,11 @@ public sealed class Shell : Window, INotificationSink
         GradientStops = { new GradientStop(Look.P.Accent, 0), new GradientStop(Look.P.Accent, 1) },
     };
 
-    public void Show(AppNotification notification) => Dispatcher.UIThread.Post(() => Toast(notification.Title, notification.Message));
+    public void Show(AppNotification notification) => Dispatcher.UIThread.Post(() => Toast(notification.Title, notification.Message,
+        warning: notification.Category is Domain.Settings.NotificationCategory.ConnectionFailed or Domain.Settings.NotificationCategory.CoreCrashed or Domain.Settings.NotificationCategory.KillSwitchActivated or Domain.Settings.NotificationCategory.SubscriptionExpired or Domain.Settings.NotificationCategory.TrafficAlmostFinished or Domain.Settings.NotificationCategory.AutomaticFailover,
+        success: notification.Category == Domain.Settings.NotificationCategory.Connected));
 
-    public void Toast(string title, string message, bool warning = false)
+    public void Toast(string title, string message, bool warning = false, bool success = false)
     {
         _notices.Add((title, message, warning, DateTime.Now));
         if (_notices.Count > 50)
@@ -559,7 +571,7 @@ public sealed class Shell : Window, INotificationSink
         _unread++;
         _badgeText.Text = _unread.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _badge.IsVisible = true;
-        var color = warning ? Warning : Accent;
+        var color = warning ? Warning : success ? Success : Accent;
         var toast = new Border
         {
             Background = CardFill,
@@ -577,33 +589,40 @@ public sealed class Shell : Window, INotificationSink
                 },
             },
         };
+        while (_toasts.Children.Count >= 3) { _toasts.Children.RemoveAt(0); }
         _toasts.Children.Add(toast);
         DispatcherTimer.RunOnce(() => _toasts.Children.Remove(toast), TimeSpan.FromSeconds(warning ? 7 : 4.5));
     }
 
     /// <summary>The first-start tour (also from About); ending it with nothing set up opens Subscriptions.</summary>
-    private async Task FirstRunAsync(bool tour)
-    {
-        if (tour)
-        {
-            await ShowTourAsync();
-        }
+    private Task FirstRunAsync(bool tour) => ShowTourAsync();
 
-        if (Services.Ibox.ShouldOfferSignIn)
-        {
-            AccountWindow.ShowSignIn(this, Services.Ibox, firstRun: true);
-        }
-    }
-
+    private Button _releaseChip = new();
+    private EasySetupView? _setup;
     public async Task ShowTourAsync()
     {
-        var servers = (await Services.ServersAsync(Lifetime.Token)).Count;
-        var addFirst = await TourDialog.RunAsync(this, servers > 0);
-        Services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } });
-        if (addFirst)
+        if (_setup is not null || Content is not Grid root) { return; }
+        _setup = new EasySetupView(this);
+        KeyboardNavigation.SetTabNavigation(_setup, KeyboardNavigationMode.Cycle);
+        Grid.SetColumnSpan(_setup, 2); _setup.ZIndex = 200; _drawer.ZIndex = 300;
+        root.Children.Add(_setup); _setup.Focusable = true; _setup.Focus();
+        await _setup.Completion;
+    }
+    internal async Task FinishSetupAsync(EasySetupView view)
+    {
+        if (Content is not Grid root || !ReferenceEquals(view, _setup)) { return; }
+        if (!Services.Settings.Current.Ui.ReduceMotion)
         {
-            Navigate(Subscriptions);
+            view.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(500) }]; view.Opacity = 0;
+            foreach (var child in root.Children.Where(c => !ReferenceEquals(c, view)))
+            {
+                child.Opacity = 0;
+                child.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(650), Delay = TimeSpan.FromMilliseconds(Grid.GetColumn(child) * 100) }];
+                Dispatcher.UIThread.Post(() => child.Opacity = 1);
+            }
+            await Task.Delay(520, Lifetime.Token);
         }
+        root.Children.Remove(view); _setup = null;
     }
     /// <summary>A small modal text prompt (rename, …). Null when cancelled.</summary>
     public async Task<string?> PromptAsync(string title, string label, string? value)
@@ -783,6 +802,12 @@ public sealed class Shell : Window, INotificationSink
         try
         {
             await Services.InitializeAsync(Lifetime.Token);
+            Services.Updates.Changed += (_,_) => Dispatcher.UIThread.Post(() =>
+            {
+                if (Services.Updates.ShouldOffer && Services.Updates.Available is { } release) { _releaseChip.Content = "↑  IBOX " + release.VersionText + " · Explore release"; _releaseChip.IsVisible = true; }
+                else { _releaseChip.IsVisible = false; }
+            });
+            _ = Services.Updates.RunAsync(Lifetime.Token);
             Look.Apply(Services.Settings.Current.Ui.Theme);
             await _startupMark.FinishAsync(Services.Settings.Current.Ui.ReduceMotion);
             IsReady = true;
@@ -797,6 +822,14 @@ public sealed class Shell : Window, INotificationSink
             Services.Agent.Sync();
             Services.Orchestrator.StatusChanged += (_, st) => Dispatcher.UIThread.Post(() => _notch?.Update(st));
             Services.NowPlaying.Changed += (_, item) => Dispatcher.UIThread.Post(() => _notch?.SetNowPlaying(item));
+            Services.Ibox.Phone.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                foreach (var alert in _phoneInbox.Update(Services.Ibox.Phone.Current)) { _notch?.ShowPhone(alert.App + " · " + alert.Title, alert.Detail, alert.IconPng); }
+            });
+            PhoneBluetooth.Received += data => Dispatcher.UIThread.Post(() =>
+            {
+                if (data["kind"]?.ToString() == "notice") { _notch?.ShowPhone(data["title"]?.ToString() ?? "Phone", (data["text"]?.ToString() is { Length: > 0 } message ? message + "\n" : "") + "From iPhone · " + data["app"]?.ToString()); }
+            });
             Services.Ibox.LoginStateChanged += (_, state) => Dispatcher.UIThread.Post(() => _notch?.ShowLoginState(state));
             SyncNotch(Services.Settings.Current.Ui.Notch);
             var tour = Application.Onboarding.Tour.ShouldShow(Services.Settings.Current.Ui.TourSeen, (await Services.ServersAsync(Lifetime.Token)).Count);
@@ -835,6 +868,7 @@ public sealed class Shell : Window, INotificationSink
         }
         finally
         {
+            PhoneBluetooth.Dispose();
             _notch?.Close();
             await Lifetime.CancelAsync();
             await Services.DisposeAsync();

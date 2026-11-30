@@ -28,7 +28,7 @@ public static class NotchHook
             }
 
             var decision = await SendAsync(message, pipeName ?? PipeName(), ct).ConfigureAwait(false);
-            if (message.IsAsk && NotchBridge.HookOutput(decision) is { } answer)
+            if (message.IsAsk && NotchBridge.HookOutput(message, decision) is { } answer)
             {
                 await output.WriteLineAsync(answer).ConfigureAwait(false);
                 await output.FlushAsync(ct).ConfigureAwait(false);

@@ -18,6 +18,8 @@ public sealed record BarSettings
     public IReadOnlyList<string> HiddenMonitors { get; init; } = [];
 
     public bool Shelf { get; init; } = true;
+    public bool PhoneNotifications { get; init; }
+    public string? BluetoothPhoneId { get; init; }
 
     public bool AiAssistants { get; init; } = true;
 

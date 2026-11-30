@@ -282,7 +282,7 @@ internal static class Strings
         ["Upd_Installing"] = ("Confirm the installation on the next screen.", "نصب را در صفحهٔ بعد تأیید کنید."),
         ["Upd_Install"] = ("Download and install", "دانلود و نصب"),
         ["Upd_Auto"] = ("Check automatically", "بررسی خودکار"),
-        ["Upd_AutoHint"] = ("Signed updates from connect.jackiairline.ir", "به‌روزرسانی امضاشده از connect.jackiairline.ir"),
+        ["Upd_AutoHint"] = ("Signed relay updates; GitHub fallback", "به‌روزرسانی از رله؛ مسیر جایگزین GitHub"),
         ["Upd_AllowInstall"] = ("Allow \"Install unknown apps\" for IBOX, then tap Download and install again.", "«نصب برنامه‌های ناشناس» را برای IBOX مجاز کنید، سپس دوباره «دانلود و نصب» را بزنید."),
 
         // Notification

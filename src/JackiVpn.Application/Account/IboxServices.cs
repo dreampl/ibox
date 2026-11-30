@@ -28,6 +28,7 @@ public sealed class IboxServices : IDisposable
         { Timeout = TimeSpan.FromSeconds(45) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("IBOX-Account/1");
         Tokens = new ProtectedFileTokenStore(Path.Combine(dataDir, "account"), protector);
+        Phone = new PhoneBridge(Tokens);
         Account = new IboxAccount(new IboxHttp(_http, IboxEndpoints.Panel), Tokens, log);
         Account.Login.StateChanged += (_, state) => LoginStateChanged?.Invoke(this, state);
         Watcher = new AccountWatcher(Account);
@@ -140,6 +141,7 @@ public sealed class IboxServices : IDisposable
 
     public void SignIn(LoginResult result)
     {
+        if (User?.Id != result.User.Id) { Tokens.Remove("allow-remote-control"); Phone.Reset(); }
         Account.Accept(result);
         SaveIdentity(result.User);
         MarkSignInOffered();
@@ -198,6 +200,7 @@ public sealed class IboxServices : IDisposable
 
     private void ClearIdentity()
     {
+        Phone.Reset();
         _photoRequest?.Cancel();
         Tokens.Remove("telegram-user");
         try { File.Delete(_photoFile); }
@@ -206,12 +209,21 @@ public sealed class IboxServices : IDisposable
     }
 
     public ISecureTokenStore Tokens { get; }
+    public PhoneBridge Phone { get; }
 
     public IboxAccount Account { get; }
 
     public AccountWatcher Watcher { get; }
 
     public MusicClient Music { get; }
+    public AccountControl? Control { get; private set; }
+    public event EventHandler? ControlAttached;
+    public void AttachControl(Domain.Abstractions.IProfileRepository profiles, Connection.ConnectionOrchestrator connection, string platform, string version)
+    {
+        Control?.Dispose();
+        Control = new AccountControl(this, profiles, connection, platform, version, _log);
+        ControlAttached?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Set by the app once its audio output exists; also the notch's now-playing source.</summary>
     public MusicPlayer? Player { get; set; }
@@ -222,6 +234,7 @@ public sealed class IboxServices : IDisposable
     {
         _photoRequest?.Cancel();
         _photoRequest?.Dispose();
+        Control?.Dispose();
         Watcher.Dispose();
         Player?.Dispose();
         _http.Dispose();

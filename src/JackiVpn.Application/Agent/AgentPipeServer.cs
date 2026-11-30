@@ -147,6 +147,11 @@ public sealed class AgentPipeServer : IAsyncDisposable
                 response = await _controller.HandleAsync(request, ct).ConfigureAwait(false);
             }
 
+            if (!trusted && response.Ok && request?.Method is AgentMethods.EcoStatus or AgentMethods.Watch or AgentMethods.NotchYield && response.Result is { } result)
+            {
+                var eco = result.Deserialize<AgentEco>(AgentProtocol.Json);
+                if (eco is not null) { response = response with { Result = JsonSerializer.SerializeToElement(eco with { Phones = null }, AgentProtocol.Json) }; }
+            }
             await writer.WriteLineAsync(JsonSerializer.Serialize(response, AgentProtocol.Json)).ConfigureAwait(false);
             if (trusted && response.Ok && request?.Method is AgentMethods.Watch or AgentMethods.NotchYield)
             {

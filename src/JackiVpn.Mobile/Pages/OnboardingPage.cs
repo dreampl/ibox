@@ -1,272 +1,176 @@
 using JackiVpn.Mobile.Controls;
+using JackiVpn.Domain.Visuals;
 using JackiVpn.Mobile.Localization;
 using JackiVpn.Mobile.Services;
-using Microsoft.Maui.Controls.Shapes;
 
 namespace JackiVpn.Mobile.Pages;
 
-/// <summary>
-/// First run: three short slides over a slowly turning glossy sphere (colour changes per slide), stretchy page
-/// dots, and the language choice on the last slide.
-/// </summary>
 public sealed class OnboardingPage : ContentPage
 {
-    private static readonly (string Title, string Text, string Light, string Dark)[] Slides =
-    [
-        ("Onb_Title1", "Onb_Text1", "#A5B4FF", "#3341C9"),
-        ("Onb_Title2", "Onb_Text2", "#99F6E4", "#0F8F80"),
-        ("Onb_Title3", "Onb_Text3", "#F5D0FE", "#9D2BC2"),
-    ];
-
     private readonly MobileServices _s;
-    private readonly Ellipse _sphere = new() { WidthRequest = 230, HeightRequest = 230 };
-    private readonly Ellipse _shine = new() { WidthRequest = 230, HeightRequest = 230, InputTransparent = true };
-    private readonly Ellipse[] _rings = new Ellipse[3];
-    private readonly Label _title = new() { FontSize = 30, FontFamily = "OpenSansSemibold", HorizontalTextAlignment = TextAlignment.Center };
-    private readonly Label _text = new() { FontSize = 14, HorizontalTextAlignment = TextAlignment.Center, Margin = new Thickness(30, 0) };
-    private readonly Label _over = new() { FontSize = 13, HorizontalTextAlignment = TextAlignment.Center };
-    private readonly BoxView[] _dots = new BoxView[3];
-    private readonly Grid _languages;
-    private readonly Label _buttonText = new() { FontFamily = "OpenSansSemibold", FontSize = 16, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center };
-    private readonly Border _button;
-    private int _index;
-
+    private readonly VerticalStackLayout _body = new() { Spacing = 12 };
+    private readonly Label _step = new() { FontSize = 12, Text = "IBOX · ACCOUNT / SERVERS / READY" };
+    private readonly IboxAccountPage _loginForm;
+    private readonly Grid _actions = new() { ColumnDefinitions={new(GridLength.Star),new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8,RowSpacing=8 };
+    private readonly SetupGlyph _hero = new() { WidthRequest=76,HeightRequest=76,HorizontalOptions=LayoutOptions.Center };
+    private int _tileCount;
+    private SetupSymbol _symbol=SetupSymbol.Telegram;
+    private bool _busy, _finishing;
+    private bool Reduced => Motion.Reduced || _s.Settings.Current.Ui.ReduceMotion;
+    private static string Tx(string en, string fa) => L.IsPersian ? fa : en;
     public OnboardingPage(MobileServices services)
     {
-        _s = services;
-        Shell.SetNavBarIsVisible(this, false);
-        Background = (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"];
-        FlowDirection = L.Flow;
-        _text.TextColor = Rtl.Res("Text2");
-        _over.TextColor = Rtl.Res("Text3");
-
-        var stage = new Grid { HeightRequest = 330, HorizontalOptions = LayoutOptions.Center, WidthRequest = 330 };
-        for (var i = 0; i < 3; i++)
+        _s = services; _loginForm = new IboxAccountPage(services);
+        Shell.SetNavBarIsVisible(this, false); FlowDirection = L.Flow;
+        BackgroundColor = Rtl.Res("Surface");
+        _hero.Reduced=Reduced;
+        Content = new Grid { Padding = new Thickness(20,12), Children = { new VerticalStackLayout { Spacing = 12, MaximumWidthRequest = 920, VerticalOptions = LayoutOptions.Center, Children = { _hero, _step, _body } } } };
+        Account();
+    }
+    protected override bool OnBackButtonPressed() { if (!_finishing && !_busy) { Account(); } return true; }
+    protected override void OnDisappearing() { _loginForm.CancelSetupLogin(); base.OnDisappearing(); }
+    private void Page(string title, string detail)
+    {
+        BackgroundColor = Rtl.Res("Surface"); _step.TextColor = Rtl.Res("Text2"); _step.HorizontalTextAlignment = TextAlignment.Start;
+        _hero.IsVisible = true;
+        _loginForm.CancelSetupLogin(); _body.Clear(); _actions.Clear(); _actions.RowDefinitions.Clear(); _tileCount=0;
+        AddBody(new Label { Text = title, FontSize = 30, FontFamily = "OpenSansSemibold", TextColor = Rtl.Res("Text") });
+        AddBody(new Label { Text = detail, FontSize = 14, TextColor = Rtl.Res("Text2") });
+        _body.Add(_actions);
+        if (!Reduced) { _body.Opacity = 0; _body.TranslationY = 10; _ = Task.WhenAll(_body.FadeToAsync(1, 280), _body.TranslateToAsync(0, 0, 320, Easing.CubicOut)); }
+    }
+    private void AddBody(View view)
+    {
+        if(view is SetupTile tile)
         {
-            _rings[i] = new Ellipse
-            {
-                WidthRequest = 270 + i * 28,
-                HeightRequest = 86 + i * 18,
-                Stroke = new SolidColorBrush(Colors.White.WithAlpha(0.14f - i * 0.03f)),
-                StrokeThickness = 1.2,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-                Rotation = -18 + i * 14,
-            };
-            stage.Add(_rings[i]);
+            var row=_tileCount/3; var col=_tileCount%3;
+            if(col==0) { _actions.RowDefinitions.Add(new RowDefinition(GridLength.Auto)); }
+            _actions.Add(tile,col,row); _tileCount++; return;
         }
-
-        stage.Add(_sphere);
-        stage.Add(_shine);
-        _sphere.HorizontalOptions = _shine.HorizontalOptions = LayoutOptions.Center;
-        _sphere.VerticalOptions = _shine.VerticalOptions = LayoutOptions.Center;
-        _shine.Fill = new RadialGradientBrush(new GradientStopCollection
+        if(view is VerticalStackLayout stack) { ExtractButtons(stack); }
+        var index=_body.Children.IndexOf(_actions); _body.Insert(index<0?_body.Children.Count:index,view);
+    }
+    private void ExtractButtons(Layout layout)
+    {
+        foreach(var child in layout.Children.ToArray())
         {
-            new(Colors.White.WithAlpha(0.55f), 0f),
-            new(Colors.White.WithAlpha(0.0f), 0.45f),
-        }, new Point(0.32, 0.28), 0.5);
-
-        var dots = new HorizontalStackLayout { Spacing = 6, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 6, 0, 0) };
-        for (var i = 0; i < 3; i++)
-        {
-            _dots[i] = new BoxView { HeightRequest = 4, WidthRequest = 10, CornerRadius = 2, Color = Rtl.Res("Text3") };
-            dots.Add(_dots[i]);
+            if(child is Button button) { var text=button.Text??"Continue"; layout.Children.Remove(button); AddBody(new SetupTile(button,text,Reduced)); }
+            else if(child is Layout nested) { ExtractButtons(nested); }
         }
-
-        _languages = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 12, Margin = new Thickness(24, 6), IsVisible = false };
-        _languages.Add(LanguageCard("English", "en"), 0, 0);
-        _languages.Add(LanguageCard("فارسی", "fa"), 1, 0);
-
-        _button = new Border
+    }
+    private SetupTile Action(string text, Func<Task> action, bool primary = false)
+    {
+        var button = new Button();
+        var tile = new SetupTile(button,text,Reduced);
+        button.Pressed += (_,_) => _hero.Morph(SetupSymbols.ForLabel(text));
+        button.Clicked += async (_, _) =>
         {
-            HeightRequest = 58,
-            StrokeShape = new RoundRectangle { CornerRadius = 20 },
-            StrokeThickness = 0,
-            Background = (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PrimaryGradient"],
-            Margin = new Thickness(24, 10, 24, 30),
-            Padding = new Thickness(22, 0),
-            Content = new Grid
-            {
-                ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)],
-                Children = { _buttonText, new Icon { Name = "arrow", Size = 22 }.Also(i => Grid.SetColumn(i, 1)) },
-            },
+            if (_busy || _finishing) { return; } _busy = true; button.IsEnabled = false;
+            try { await action(); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { var finishing = _finishing; _finishing = false; if (finishing) { Sources(); } AddBody(new Label { Text = Security.SecretRedactor.Redact(ex.Message), TextColor = Rtl.Res("Text2") }); }
+            finally { _busy = false; button.IsEnabled = true; }
         };
-        var next = new TapGestureRecognizer();
-        next.Tapped += async (_, _) =>
+        return tile;
+    }
+    private void Account()
+    {
+        _symbol=SetupSymbol.Telegram; _hero.Morph(_symbol);
+        Page(Tx("Your connection starts here", "اتصال تو از اینجا شروع می‌شود"), Tx("Bring your subscriptions with Telegram, or continue with your own link.", "با تلگرام اشتراک‌هایت را بیاور یا با لینک خودت ادامه بده."));
+        AddBody(Action(Tx("Sign in with Telegram", "ورود با تلگرام"), async () =>
         {
-            _ = Motion.StretchAsync(_button);
-            await NextAsync();
-        };
-        _button.GestureRecognizers.Add(next);
-
-        var skip = new Label { FontSize = 14, TextColor = Rtl.Res("Text2"), HorizontalOptions = LayoutOptions.End, Margin = new Thickness(24, 12) };
-        skip.SetBinding(Label.TextProperty, new Binding("[Onb_Skip]", source: L.Instance));
-        var skipTap = new TapGestureRecognizer();
-        skipTap.Tapped += async (_, _) => await FinishAsync();
-        skip.GestureRecognizers.Add(skipTap);
-
-        Content = new Grid
+            if (_s.Ibox.SignedIn) { await Import(); return; }
+            Page(Tx("Connect your Telegram account", "حساب تلگرامت را وصل کن"), Tx("Approve in Telegram, then return here.", "ورود را در تلگرام تأیید کن و به اینجا برگرد."));
+            AddBody(_loginForm.SignIn(_s.Ibox.Account.Login, "IBOX", result => { _s.Ibox.SignIn(result); _ = Import(); }, null, autoStart: true));
+            AddBody(Action(Tx("Continue without Telegram", "ادامه بدون تلگرام"), () => { Sources(); return Task.CompletedTask; }));
+        }, true));
+        AddBody(Action(Tx("Continue without Telegram", "ادامه بدون تلگرام"), () => { Sources(); return Task.CompletedTask; }));
+        AddBody(Action(Tx("Set up later", "بعداً تنظیم می‌کنم"), () => Finish(false)));
+        var advanced = new Button { Text = Tx("Advanced setup · appearance & language", "تنظیمات پیشرفته · ظاهر و زبان"), FontSize = 12, BackgroundColor = Colors.Transparent, TextColor = Rtl.Res("Text2") };
+        advanced.Clicked += (_,_) => Advanced(); AddBody(advanced);
+    }
+    private void Advanced()
+    {
+        Page(Tx("Make IBOX yours", "ایباکس به سلیقهٔ تو"), Tx("Optional preferences. You can change these later.", "اختیاری است؛ بعداً هم می‌توانی تغییرشان بدهی."));
+        foreach (var (label, code) in new[] { ("فارسی", "fa"), ("English", "en"), (Tx("System language", "زبان سیستم"), "auto") })
+            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Language = code } }); L.Instance.Apply(code); FlowDirection = L.Flow; Advanced(); return Task.CompletedTask; }));
+        foreach (var (label, theme) in new[] { (Tx("Dark", "تاریک"),Domain.Settings.AppTheme.Dark), (Tx("Light", "روشن"),Domain.Settings.AppTheme.Light), (Tx("System", "سیستم"),Domain.Settings.AppTheme.System) })
+            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Theme=theme } }); Advanced(); return Task.CompletedTask; }));
+        var motion = new Switch { IsToggled = Reduced }; motion.Toggled += (_,e) => { _s.Settings.Update(s => s with { Ui = s.Ui with { ReduceMotion = e.Value } }); _hero.Reduced = Reduced; };
+        AddBody(new HorizontalStackLayout { Spacing=12, Children = { new Label { Text = Tx("Reduce motion", "حرکت کمتر"), TextColor=Rtl.Res("Text"), VerticalOptions=LayoutOptions.Center }, motion } });
+        AddBody(Action(Tx("Continue", "ادامه"), () => { Account(); return Task.CompletedTask; }, true));
+    }
+    private async Task Import()
+    {
+        Page(Tx("Adding your subscriptions", "در حال افزودن اشتراک‌ها"), Tx("Reading your IBOX account…", "در حال خواندن حساب IBOX…"));
+        try { await _s.AccountImport.ImportAsync(null, _s.Lifetime); await Ready(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Sources(Security.SecretRedactor.Redact(ex.Message)); }
+    }
+    private void Sources(string? note = null)
+    {
+        _symbol=SetupSymbol.Link; _hero.Morph(_symbol);
+        Page(Tx("Add your servers", "سرورهایت را اضافه کن"), note ?? Tx("Paste a subscription or config link, or sync another device.", "لینک اشتراک یا کانفیگ را وارد کن یا از دستگاه دیگر همگام کن."));
+        var link = new Editor { Placeholder = Tx("Subscription or config link", "لینک اشتراک یا کانفیگ"), HeightRequest = 100, AutoSize = EditorAutoSizeOption.Disabled }; AddBody(link);
+        AddBody(Action(Tx("Add and continue", "افزودن و ادامه"), async () =>
         {
-            RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)],
-            Children =
+            var text = link.Text?.Trim() ?? ""; if (text.Length == 0) { throw new ArgumentException(Tx("Paste a link first.", "ابتدا لینک را وارد کن.")); }
+            if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
             {
-                skip,
-                new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 10, Children = { stage, dots, _over, _title, _text } }.Also(v => Grid.SetRow(v, 1)),
-                _languages.Also(v => Grid.SetRow(v, 2)),
-                _button.Also(v => Grid.SetRow(v, 3)),
-            },
-        };
-
-        var swipe = new SwipeGestureRecognizer { Direction = SwipeDirection.Left | SwipeDirection.Right };
-        swipe.Swiped += async (_, e) =>
-        {
-            var forward = (e.Direction == SwipeDirection.Left) ^ L.IsPersian;
-            if (forward)
-            {
-                await NextAsync();
+                var sub = await _s.SubscriptionService.AddAsync(text, null, null, _s.Lifetime);
+                if (sub.ProfileCount == 0) { throw new InvalidOperationException(sub.LastError ?? "No servers returned."); }
             }
-            else if (_index > 0)
+            else { await _s.ProfileService.ImportTextAsync(text, _s.Lifetime); }
+            await Ready();
+        }, true));
+        AddBody(Action(Tx("Sync with another device", "همگام‌سازی با دستگاه دیگر"), async () =>
+        {
+            var sync = new EcosystemPage(new ViewModels.EcosystemViewModel(_s));
+            var close = new ToolbarItem { Text = Tx("Done", "تمام") }; close.Clicked += async (_, _) => await Navigation.PopModalAsync(); sync.ToolbarItems.Add(close);
+            await Navigation.PushModalAsync(new NavigationPage(sync));
+        }));
+        AddBody(Action(Tx("Use existing or synced servers", "استفاده از سرورهای موجود یا همگام‌شده"), Ready));
+        AddBody(Action(Tx("Back", "بازگشت"), () => { Account(); return Task.CompletedTask; }));
+        AddBody(Action(Tx("Set up later", "بعداً تنظیم می‌کنم"), () => Finish(false)));
+    }
+    private async Task Ready()
+    {
+        var count = (await _s.Profiles.GetAllAsync(_s.Lifetime)).Count;
+        if (count == 0) { Sources(Tx("No servers yet. Check your link or complete device sync.", "هنوز سروری اضافه نشده؛ لینک را بررسی یا همگام‌سازی را کامل کن.")); return; }
+        _symbol=SetupSymbol.Check; _hero.Morph(_symbol);
+        Page(Tx($"{count} servers ready", $"{count} سرور آماده است"), Tx("Choose yourself, or let Smart Connect pick when you connect.", "خودت انتخاب کن یا انتخاب را هنگام اتصال به حالت هوشمند بسپار."));
+        AddBody(Action(Tx("Use Smart Connect", "انتخاب هوشمند"), async () => { _s.Settings.Update(s => s with { Connection = s.Connection with { SmartMode = true } }); await Finish(false); }, true));
+        AddBody(Action(Tx("Choose a server", "انتخاب سرور"), () => Finish(true)));
+    }
+    private async Task Finish(bool choose)
+    {
+        if (_finishing) { return; } _finishing = true; _loginForm.CancelSetupLogin();
+        BackgroundColor = Color.FromArgb("#0C0D10"); _body.Clear(); _step.Text = "IBOX";
+        _step.TextColor = Colors.LightGray; _step.HorizontalTextAlignment = TextAlignment.Center;
+        _hero.IsVisible = false;
+        var welcome = new Label { Text = "Welcome", FontSize = 60, FontFamily = "OpenSansSemibold", TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center, Opacity = Reduced ? 1 : 0 }; AddBody(welcome);
+        if (!Reduced)
+        {
+            var fade = welcome.FadeToAsync(1, 2000, Easing.CubicOut);
+            await Task.Yield();
+            for (var frame = 0; frame <= 70; frame++)
             {
-                await ShowAsync(_index - 1);
+                if (OperatingSystem.IsAndroidVersionAtLeast(31) && welcome.Handler?.PlatformView is global::Android.Widget.TextView native)
+                {
+                    var radius = (float)(18 * Math.Pow(1 - frame / 70d, 3));
+                    native.SetRenderEffect(radius > 0.1f ? global::Android.Graphics.RenderEffect.CreateBlurEffect(radius, radius, global::Android.Graphics.Shader.TileMode.Clamp!) : null);
+                }
+                await Task.Delay(33, _s.Lifetime);
             }
-        };
-        Content.GestureRecognizers.Add(swipe);
-        Loaded += async (_, _) =>
-        {
-            Spin();
-            await ShowAsync(0, animate: false);
-        };
-        Unloaded += (_, _) => this.AbortAnimation("orb");
-    }
-
-    private Border LanguageCard(string label, string code)
-    {
-        var card = new Border
-        {
-            HeightRequest = 56,
-            StrokeShape = new RoundRectangle { CornerRadius = 18 },
-            Stroke = Rtl.Res("Stroke"),
-            BackgroundColor = Rtl.Res("Surface2"),
-            Content = new Label { Text = label, FontSize = 17, FontFamily = "OpenSansSemibold", HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
-        };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) =>
-        {
-            await Motion.TapAsync(card);
-            _s.Settings.Update(x => x with { Ui = x.Ui with { Language = code } });
-            L.Instance.Apply(code);
-            FlowDirection = L.Flow;
-            await ShowAsync(_index, animate: false);
-            HighlightLanguage();
-        };
-        card.GestureRecognizers.Add(tap);
-        return card;
-    }
-
-    private void HighlightLanguage()
-    {
-        for (var i = 0; i < 2; i++)
-        {
-            var card = (Border)_languages.Children[i];
-            var active = (i == 1) == L.IsPersian;
-            card.Stroke = active ? (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["GlassRimAccent"] : new SolidColorBrush(Rtl.Res("Stroke"));
-            card.StrokeThickness = active ? 2 : 1;
+            await fade;
         }
-    }
-
-    private async Task NextAsync()
-    {
-        if (_index < Slides.Length - 1)
-        {
-            await ShowAsync(_index + 1);
-        }
-        else
-        {
-            await FinishAsync();
-        }
-    }
-
-    private async Task FinishAsync()
-    {
-        _s.Settings.Update(x => x with { Ui = x.Ui with { OnboardingDone = true } });
-        await Navigation.PopModalAsync(animated: true);
-        if (_s.Ibox.ShouldOfferSignIn)
-        {
-            // Then the optional Telegram sign-in (music and the in-app subscription manager).
-            await Shell.Current.Navigation.PushAsync(new IboxAccountPage(_s, firstRun: true));
-        }
-    }
-
-    private async Task ShowAsync(int index, bool animate = true)
-    {
-        var forward = index >= _index;
-        _index = index;
-        var (title, text, light, dark) = Slides[index];
-        _sphere.Fill = new RadialGradientBrush(new GradientStopCollection
-        {
-            new(Color.FromArgb(light), 0f),
-            new(Color.FromArgb(dark), 0.75f),
-            new(Color.FromArgb(dark).WithLuminosity(0.12f), 1f),
-        }, new Point(0.35, 0.3), 0.75);
-        _over.Text = "IBOX";
-        _buttonText.Text = L.Get(index == Slides.Length - 1 ? "Onb_Start" : "Onb_Next");
-        _languages.IsVisible = index == Slides.Length - 1;
-        HighlightLanguage();
-        for (var i = 0; i < _dots.Length; i++)
-        {
-            var active = i == index;
-            var dot = _dots[i];
-            dot.Color = active ? Rtl.Res("Text") : Rtl.Res("Text3");
-            if (animate && !Motion.Reduced)
-            {
-                new Animation(v => dot.WidthRequest = v, dot.WidthRequest, active ? 34 : 10, Motion.Spring).Commit(dot, "dot", 16, 600);
-            }
-            else
-            {
-                dot.WidthRequest = active ? 34 : 10;
-            }
-        }
-
-        if (!animate || Motion.Reduced)
-        {
-            _title.Text = L.Get(title);
-            _text.Text = L.Get(text);
-            return;
-        }
-
-        var dir = (forward ? 1 : -1) * (L.IsPersian ? -1 : 1);
-        await Task.WhenAll(_title.FadeToAsync(0, 120), _text.FadeToAsync(0, 120), _title.TranslateToAsync(-30 * dir, 0, 120), _sphere.ScaleToAsync(0.86, 160, Easing.CubicIn));
-        _title.Text = L.Get(title);
-        _text.Text = L.Get(text);
-        _title.TranslationX = 40 * dir;
-        _text.TranslationX = 40 * dir;
-        await Task.WhenAll(
-            _title.FadeToAsync(1, 260),
-            _text.FadeToAsync(1, 320),
-            _title.TranslateToAsync(0, 0, 560, Motion.Spring),
-            _text.TranslateToAsync(0, 0, 640, Motion.Spring),
-            _sphere.ScaleToAsync(1, 720, Motion.Spring));
-    }
-
-    /// <summary>Rings orbit and the sphere floats (30 fps; a calm, continuous motion).</summary>
-    private void Spin()
-    {
-        if (Motion.Reduced)
-        {
-            return;
-        }
-
-        new Animation(v =>
-        {
-            var a = v * Math.PI * 2;
-            for (var i = 0; i < _rings.Length; i++)
-            {
-                _rings[i].Rotation = (-18 + i * 14) + v * 360 * (i % 2 == 0 ? 1 : -1) * 0.25;
-                _rings[i].Scale = 1 + 0.03 * Math.Sin(a + i);
-            }
-
-            _sphere.TranslationY = 6 * Math.Sin(a * 2);
-            _shine.TranslationY = _sphere.TranslationY;
-        }, 0, 1).Commit(this, "orb", 33, 12000, Easing.Linear, repeat: () => true);
+        await Task.Delay(3000, _s.Lifetime);
+        AddBody(new Label { Text = Tx("Applying your settings…", "در حال اعمال تنظیمات…"), TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center });
+        _s.Settings.Update(s => s with { Ui = s.Ui with { OnboardingDone = true, TourSeen = true } }); _s.Ibox.MarkSignInOffered();
+        await Task.Delay(1000, _s.Lifetime);
+        if (choose) { MainNav.Current?.Select(1, raise: true); }
+        var shell = Shell.Current;
+        if (!Reduced) { shell.Opacity = 0; shell.TranslationY = 12; }
+        await Navigation.PopModalAsync(animated: false);
+        if (!Reduced) { await Task.WhenAll(shell.FadeToAsync(1, 650), shell.TranslateToAsync(0, 0, 700, Easing.CubicOut)); }
     }
 }

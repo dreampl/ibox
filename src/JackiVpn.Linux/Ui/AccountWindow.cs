@@ -132,7 +132,7 @@ internal static class AccountWindow
         _signIn = w;
     }
 
-    private static Control SignIn(TelegramLogin login, string why, Action<LoginResult> done, Control? extra)
+    internal static Control SignIn(TelegramLogin login, string why, Action<LoginResult> done, Control? extra, bool autoStart = false)
     {
         var state = W(Hint(string.Empty));
         CancellationTokenSource? cts = null;
@@ -193,6 +193,7 @@ internal static class AccountWindow
         }
 
         col.DetachedFromVisualTree += (_, _) => { cts?.Cancel(); cts?.Dispose(); cts = null; };
+        if (autoStart) { col.AttachedToVisualTree += async (_,_) => { if (cts is null) { await Go(true); } }; }
         return col;
     }
 

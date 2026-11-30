@@ -378,6 +378,8 @@ public sealed class MobileServices : IAsyncDisposable
         });
         AccountImport = new Application.Account.AccountSubscriptionImport(Ibox, SubscriptionService, Subscriptions, DataDir, LoggerFactory.CreateLogger("JackiVpn.Account"));
         AccountImport.Attach(Lifetime);
+        Ibox.Phone.SampleBattery = () => ((int?)Math.Round(Microsoft.Maui.Devices.Battery.Default.ChargeLevel * 100), Microsoft.Maui.Devices.Battery.Default.State == Microsoft.Maui.Devices.BatteryState.Charging);
+        Ibox.AttachControl(Profiles, Orchestrator, "Android", typeof(JackiVpn.Application.Account.IboxServices).Assembly.GetName().Version?.ToString() ?? "unknown");
         _ = Task.Run(async () =>
         {
             try
@@ -414,6 +416,7 @@ public sealed class MobileServices : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Ibox.Dispose();
         await Usage.DisposeAsync().ConfigureAwait(false);
         await Orchestrator.DisposeAsync().ConfigureAwait(false);
         await _lifetime.CancelAsync().ConfigureAwait(false);

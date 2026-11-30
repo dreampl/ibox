@@ -232,6 +232,7 @@ public sealed class AppServices : IAsyncDisposable
             Agent.NotifyChanged();
         };
         Orchestrator.StatusChanged += (_, _) => Agent.NotifyChanged();
+        Ibox.Phone.Changed += (_, _) => Agent.NotifyChanged();
 
         // Disconnected on purpose: the proxy port keeps answering for apps that remember it (Claude …). Never while a
         // drop is being protected (held), never for a test copy on its own data folder.
@@ -446,6 +447,7 @@ public sealed class AppServices : IAsyncDisposable
         });
         AccountImport = new Application.Account.AccountSubscriptionImport(Ibox, SubscriptionService, Subscriptions, Paths.UserDataRoot, LoggerFactory.CreateLogger("JackiVpn.Account"));
         AccountImport.Attach(_lifetime.Token);
+        Ibox.AttachControl(Profiles, Orchestrator, "Windows", typeof(JackiVpn.Application.Account.IboxServices).Assembly.GetName().Version?.ToString() ?? "unknown");
         _ = Task.Run(async () =>
         {
             try
