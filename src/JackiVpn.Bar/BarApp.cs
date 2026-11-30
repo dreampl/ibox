@@ -54,7 +54,11 @@ public static partial class BarApp
     private static readonly Dictionary<string, ImageSource?> ActivityIcons = new(StringComparer.OrdinalIgnoreCase);
     private static DispatcherTimer? _sweep;
     private static TaskSources? _sources;
+    private static readonly PhoneInbox PhoneInbox = new();
+    internal static readonly BluetoothPhoneSource PhoneBluetooth = new();
+    private static bool _phoneBatteryLow;
     private static long _lastSound;
+    private static GameLaunchSource? _gameArrivals;
 
     [STAThread]
     public static int Main(string[] args)
@@ -87,6 +91,14 @@ public static partial class BarApp
             var intro = args.Contains("--startup") || !File.Exists(Path.Combine(folder, "settings.json"));
             BuildNotches(intro);
             Wire();
+            PhoneBluetooth.Notice += notice => app.Dispatcher.BeginInvoke(() => { if (_settings.Current.PhoneNotifications) { Active()?.ShowAlert(new AiAlert("phone", "iPhone", notice.Title, notice.App + (notice.Text is null ? "" : " · " + notice.Text), null, null)); } });
+            PhoneBluetooth.Battery += level => app.Dispatcher.BeginInvoke(() =>
+            {
+                foreach (var notch in Notches.Values) { notch.SetBluetoothPhoneBattery(_settings.Current.PhoneNotifications ? level : -1); }
+                if (level is < 0 or > 30) { _phoneBatteryLow = false; }
+                if (_settings.Current.PhoneNotifications && level is >= 0 and <= 20 && !_phoneBatteryLow) { _phoneBatteryLow = true; Active()?.ShowAlert(new AiAlert("phone", "iPhone", "Battery low", level + "% remaining", null, null)); }
+            });
+            _gameArrivals = new GameLaunchSource(name => { foreach (var notch in Notches.Values) { notch.ShowGameStarted(name); } });
             _settings.Changed += (_, s) => app.Dispatcher.BeginInvoke(() => Apply(s));
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => app.Dispatcher.BeginInvoke(() => BuildNotches());
             _tray = new TrayIcon("IBAR");
@@ -100,6 +112,7 @@ public static partial class BarApp
             }
 
             _ibox.Start();
+            if (_settings.Current.PhoneNotifications && _settings.Current.BluetoothPhoneId is { Length: > 0 } phoneId) { _ = ReconnectPhoneAsync(phoneId); }
             _plugins.Start();
             _media.Start();
             SyncBatteries(_settings.Current);
@@ -150,6 +163,8 @@ public static partial class BarApp
         {
             _tray?.Dispose();
             Batteries.Dispose();
+            PhoneBluetooth.Dispose();
+            _gameArrivals?.Dispose();
             _ = _assistants.DisposeAsync();
         };
         return app.Run();
@@ -224,8 +239,18 @@ public static partial class BarApp
         Vitals = s.Vitals,
     };
 
+    private static async Task ReconnectPhoneAsync(string id)
+    {
+        try { await PhoneBluetooth.ConnectAsync(id); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Active()?.ShowAlert(new AiAlert("phone", "Phone", "Bluetooth phone not connected", "Open IBAR settings → Phone to reconnect or change permissions.", null, null)); }
+    }
     private static void Apply(BarSettings s)
     {
+        if (!s.PhoneNotifications)
+        {
+            PhoneBluetooth.Disconnect();
+            foreach (var notch in Notches.Values) { notch.SetPhoneBatteries([]); }
+        }
         T.Persian = s.Language == "fa";
         Chime.Enabled = s.Sounds;
         Chime.Volume = s.SoundVolume;
@@ -400,6 +425,8 @@ public static partial class BarApp
             }
 
             OnNews(eco?.News ?? []);
+            foreach (var notch in Notches.Values) { notch.SetPhoneBatteries(_settings.Current.PhoneNotifications ? eco?.Phones ?? [] : []); }
+            if (_settings.Current.PhoneNotifications) { foreach (var alert in PhoneInbox.Update(eco?.Phones ?? [])) { Active()?.ShowAlert(new AiAlert("phone", "Phone", alert.Title, alert.Detail, null, null)); } }
 
             ArmTrim();
         });

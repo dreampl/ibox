@@ -2,26 +2,42 @@ using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Linq;
+using JackiVpn.Domain.Visuals;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using JackiVpn.Desktop.Composition;
 using JackiVpn.Desktop.ViewModels;
 using JackiVpn.Security;
 
 namespace JackiVpn.Desktop.Views;
 
-internal sealed class EasySetupView : StackPanel
+internal sealed class EasySetupView : Grid
 {
     private readonly AppServices _services;
     private readonly MainViewModel _main;
     private readonly TextBlock _step = new() { Margin = new Thickness(0,0,0,16) };
     private readonly StackPanel _body = new();
+    private readonly UniformGrid _actions = new() { Columns = 3, Margin = new Thickness(-6,10,-6,0) };
+    private readonly SetupGlyph _hero = new() { Width = 76, Height = 76, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,0,0,26) };
+    private SetupSymbol _symbol = SetupSymbol.Telegram;
     private bool _busy;
+    private bool _finishing;
+    private bool Reduced => _services.Settings.Current.Ui.ReduceMotion || !SystemParameters.ClientAreaAnimation;
+    private readonly StackPanel _stage = new() { MaxWidth = 560, Margin = new Thickness(28), VerticalAlignment = VerticalAlignment.Center };
 
     private EasySetupView(AppServices services, MainViewModel main)
     {
         _services = services; _main = main;
-        Margin = new Thickness(8);
+        SetResourceReference(BackgroundProperty, "B.WindowFill");
+        _hero.Reduced = services.Settings.Current.Ui.ReduceMotion;
+        _stage.Children.Add(_hero);
+        _actions.SizeChanged += (_,_) => { foreach (Button tile in _actions.Children) { tile.Width = tile.Height = Math.Max(72, Math.Min(156, _actions.ActualWidth / 3 - 12)); } };
+        Children.Add(new ScrollViewer { Content = _stage, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center });
         _step.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
-        Children.Add(_step); Children.Add(_body);
+        _stage.Children.Add(_step); _stage.Children.Add(_body);
         if (services.Ibox.SignedIn) { _ = ImportAccountAsync(); }
         else { Account(); }
     }
@@ -29,19 +45,55 @@ internal sealed class EasySetupView : StackPanel
     public static void Show(AppServices services, MainViewModel main)
     {
         var view = new EasySetupView(services, main);
-        MainWindow.Current?.OpenDrawer("Easy setup", new ScrollViewer { Content = view, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, () =>
+        MainWindow.Current?.ShowSetup(view);
+    }
+
+    private async Task FinishAsync(bool choose = false)
+    {
+        if (_finishing) { return; }
+        _finishing = true;
+        _body.Children.Clear(); _step.Text = "IBOX";
+        _stage.Children[0].Visibility = Visibility.Collapsed;
+        _step.Foreground = Brushes.LightGray;
+        _step.HorizontalAlignment = HorizontalAlignment.Center;
+        Background = new SolidColorBrush(Color.FromRgb(12, 13, 16));
+        var welcome = new TextBlock { Text = "Welcome", FontSize = 54, FontWeight = FontWeights.Light, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,20,0,22) };
+        AddBody(welcome);
+        if (!Reduced)
         {
-            services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } });
-            services.Ibox.MarkSignInOffered();
-        }, width: 680);
+            welcome.BeginAnimation(OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(900)));
+            var blur = new BlurEffect { Radius = 12 }; welcome.Effect = blur;
+            blur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(12,0,TimeSpan.FromMilliseconds(1100)));
+        }
+        try
+        {
+            await Task.Delay(3000, _services.Lifetime);
+            var status = Hint("Applying your settings…"); status.Foreground = Brushes.LightGray; status.HorizontalAlignment = HorizontalAlignment.Center; _body.Children.Add(status);
+            await ReloadAsync();
+            _services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } });
+            _services.Ibox.MarkSignInOffered();
+            await Task.Delay(650, _services.Lifetime);
+            _main.Navigate(choose ? _main.Servers : _main.Dashboard);
+            await MainWindow.Current!.FinishSetupAsync(this);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { _finishing = false; Sources("Could not finish setup. " + SecretRedactor.Redact(ex.Message)); }
     }
 
     private void Page(int step, string title, string detail)
     {
+        SetResourceReference(BackgroundProperty, "B.WindowFill");
+        _stage.Children[0].Visibility = Visibility.Visible;
+        _step.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
+        _step.HorizontalAlignment = HorizontalAlignment.Left;
+        _body.IsEnabled = true;
+        if (!Reduced) { _body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280))); }
         _step.Text = $"{step} / 3   ·   Account → Servers → Ready";
-        _body.Children.Clear();
-        _body.Children.Add(new TextBlock { Text = title, FontSize = 24, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        _body.Children.Add(Hint(detail));
+        _body.Children.Clear(); _actions.Children.Clear();
+        _symbol = step == 1 ? SetupSymbol.Telegram : step == 2 ? SetupSymbol.Link : SetupSymbol.Check; _hero.Morph(_symbol);
+        AddBody(new TextBlock { Text = title, FontSize = 24, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        AddBody(Hint(detail));
+        _body.Children.Add(_actions);
     }
     private void Account()
     {
@@ -54,13 +106,12 @@ internal sealed class EasySetupView : StackPanel
                 _services.Ibox.SignIn(result);
                 _ = ImportAccountAsync();
             }, null);
-            _body.Children.Add(form);
-            _body.Children.Add(Button("Continue without Telegram", () => Sources(), primary: false));
+            AddBody(form);
+            AddBody(Button("Continue without Telegram", () => Sources(), primary: false));
         });
-        ButtonIcons.Apply(login, "telegram", "Sign in with Telegram");
-        _body.Children.Add(login);
-        _body.Children.Add(Button("Continue without Telegram", () => Sources(), primary: false));
-        _body.Children.Add(Button("Set up later", () => MainWindow.Current?.CloseDrawer(), primary: false));
+        AddBody(login);
+        AddBody(Button("Continue without Telegram", () => Sources(), primary: false));
+        AddBody(Button("Set up later", async () => await FinishAsync(), primary: false));
     }
 
     private async Task ImportAccountAsync()
@@ -87,7 +138,7 @@ internal sealed class EasySetupView : StackPanel
         Page(2, "Add your servers", note ?? "Paste a subscription link or a config link (VLESS, VMess, Trojan and other supported formats). Or bring your servers from another device.");
         var link = new TextBox { AcceptsReturn = true, Height = 120, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0,12,0,0), Tag = "Subscription URL or config links" };
         System.Windows.Automation.AutomationProperties.SetName(link, "Subscription or config links");
-        _body.Children.Add(link);
+        AddBody(link);
         var status = Hint("");
         var add = Button("Add and continue", () => { });
         add.Click += async (_, _) =>
@@ -114,8 +165,8 @@ internal sealed class EasySetupView : StackPanel
             catch (Exception ex) when (ex is not OutOfMemoryException) { status.Text = SecretRedactor.Redact(ex.Message); }
             finally { _busy = false; add.IsEnabled = link.IsEnabled = true; }
         };
-        _body.Children.Add(add); _body.Children.Add(status);
-        _body.Children.Add(Button("Sync with another device", async () =>
+        AddBody(add); _body.Children.Add(status);
+        AddBody(Button("Sync with another device", async () =>
         {
             if (_busy) { return; }
             EcosystemView.ShowDialog(_main.Ecosystem);
@@ -123,14 +174,14 @@ internal sealed class EasySetupView : StackPanel
             if (count > 0) { Ready(count, "Your servers are ready after device sync."); }
             else { status.Text = "No servers received yet. Pair with your other device to continue."; }
         }, primary: false));
-        _body.Children.Add(Button("Use existing servers", async () =>
+        AddBody(Button("Use existing servers", async () =>
         {
             var count = await ReloadAsync();
             if (count > 0) { Ready(count, "Your saved servers are ready."); }
             else { status.Text = "There are no saved servers yet."; }
         }, primary: false));
         if (!_services.Ibox.SignedIn) { _body.Children.Add(Button("Back to Telegram sign-in", Account, primary: false)); }
-        _body.Children.Add(Button("Set up later", () => MainWindow.Current?.CloseDrawer(), primary: false));
+        AddBody(Button("Set up later", async () => await FinishAsync(), primary: false));
     }
 
     private async Task<int> ReloadAsync()
@@ -143,15 +194,44 @@ internal sealed class EasySetupView : StackPanel
     {
         Page(3, $"{count} servers ready", detail + " Choose a server yourself, or enable Smart Connect so IBOX picks one when you connect.");
         _main.ShowToast("Setup", $"{count} servers available. Choose a server or enable Smart Connect.");
-        _body.Children.Add(Button("Use Smart Connect", () =>
+        AddBody(Button("Use Smart Connect", () =>
         {
             _main.Dashboard.SmartMode = true;
-            MainWindow.Current?.CloseDrawer();
-            _main.Navigate(_main.Dashboard);
+            _ = FinishAsync();
             _main.ShowToast("Smart Connect ready", "IBOX will pick a working server when you connect.");
         }));
-        _body.Children.Add(Button("Choose a server", () => { MainWindow.Current?.CloseDrawer(); _main.Navigate(_main.Servers); }, primary: false));
-        _body.Children.Add(Button("Add another link", () => Sources(), primary: false));
+        AddBody(Button("Choose a server", async () => await FinishAsync(choose: true), primary: false));
+        AddBody(Button("Add another link", () => Sources(), primary: false));
+    }
+    private void AddBody(UIElement element)
+    {
+        if (element is Button button) { _actions.Children.Add(button); return; }
+        if (element is StackPanel panel) { ExtractButtons(panel); }
+        var position = _body.Children.IndexOf(_actions);
+        _body.Children.Insert(position < 0 ? _body.Children.Count : position, element);
+    }
+    private void ExtractButtons(Panel panel)
+    {
+        foreach (var child in panel.Children.Cast<UIElement>().ToArray())
+        {
+            if (child is Button button) { var label = button.Content?.ToString() ?? "Continue"; panel.Children.Remove(button); StyleTile(button,label); _actions.Children.Add(button); }
+            else if (child is Panel nested) { ExtractButtons(nested); }
+        }
+    }
+    private void StyleTile(Button button, string label)
+    {
+        var symbol = SetupSymbols.ForLabel(label);
+        var glyph = new SetupGlyph { Width=34, Height=34, Reduced=_services.Settings.Current.Ui.ReduceMotion, HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,12) };
+        var words = new TextBlock { Text=SetupSymbols.CompactLabel(label), FontSize=13, TextWrapping=TextWrapping.Wrap, TextAlignment=TextAlignment.Center, MaxWidth=124 };
+        button.Content = new StackPanel { VerticalAlignment=VerticalAlignment.Center, Children = { glyph, words } };
+        button.Width=button.Height=156; button.Margin=new Thickness(6); button.Padding=new Thickness(12); button.HorizontalAlignment=HorizontalAlignment.Center;
+        button.SetResourceReference(StyleProperty,"Button.Outline"); button.SetResourceReference(Control.BackgroundProperty,"B.Card"); button.SetResourceReference(Control.ForegroundProperty,"B.Text");
+        ButtonIcons.SetEnabled(button,false);
+        System.Windows.Automation.AutomationProperties.SetName(button,label);
+        button.Loaded += (_,_) => glyph.Morph(symbol);
+        button.MouseEnter += (_,_) => { glyph.Morph(symbol); _hero.Morph(symbol); };
+        button.MouseLeave += (_,_) => _hero.Morph(_symbol);
+        button.GotKeyboardFocus += (_,_) => { glyph.Morph(symbol); _hero.Morph(symbol); };
     }
     private static TextBlock Hint(string text)
     {
@@ -159,10 +239,11 @@ internal sealed class EasySetupView : StackPanel
         hint.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
         return hint;
     }
-    private static Button Button(string label, Action action, bool primary = true)
+    private Button Button(string label, Action action, bool primary = true)
     {
-        var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0,10,0,0), Padding = new Thickness(16,12,16,12) };
-        button.SetResourceReference(StyleProperty, primary ? "Button.Primary" : "Button.Outline");
+        var button = new Button();
+        StyleTile(button, label);
+
         button.Click += (_, _) => action();
         return button;
     }

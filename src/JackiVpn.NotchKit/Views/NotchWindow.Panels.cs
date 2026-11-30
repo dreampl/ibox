@@ -41,7 +41,7 @@ internal enum NotchPanel
 public sealed partial class NotchWindow
 {
     private const double AlertHeight = 88;
-    private const double AskWidth = 440;
+    private const double AskWidth = 500;
     private static readonly TimeSpan ArmDelay = TimeSpan.FromMilliseconds(650);
 
     private NotchPanel _panel;
@@ -63,13 +63,15 @@ public sealed partial class NotchWindow
     private readonly Border _askIcon = new() { Width = 26, Height = 26, CornerRadius = new CornerRadius(7) };
     private readonly TextBlock _askApp = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _askMore = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x5A, 0xAC, 0xFF)), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _askTitle = new() { FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 9, 0, 7), TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _askDetail = new() { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 125, FlowDirection = FlowDirection.LeftToRight };
+    private readonly TextBlock _askTitle = new() { FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 9, 0, 7), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _askDetail = new() { FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 240, FlowDirection = FlowDirection.LeftToRight };
     private readonly Border _askDetailBox = new() { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 7, 10, 7), Background = new SolidColorBrush(Color.FromRgb(0x16, 0x1B, 0x26)) };
     private readonly TextBlock _askNote = new() { FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 32 };
     private readonly StackPanel _askButtons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
     private readonly ScaleTransform _askClock = new(1, 1);
     private readonly List<PendingAsk> _asks = [];
+    private readonly StackPanel _questionBody = new();
+    private readonly Dictionary<string, Func<string>> _questionAnswers = new();
     private readonly DispatcherTimer _armTimer = new() { Interval = ArmDelay };
     private double _askHeight = 170;
 
@@ -143,9 +145,11 @@ public sealed partial class NotchWindow
         header.Children.Add(_askApp);
         _askContent.Children.Add(header);
         _askContent.Children.Add(_askTitle);
-        _askDetailBox.Child = _askDetail;
+        _askDetailBox.Child = new ScrollViewer { Content = _askDetail, MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _askDetail.MaxHeight = double.PositiveInfinity;
         _askContent.Children.Add(_askDetailBox);
         _askContent.Children.Add(_askNote);
+        _askContent.Children.Add(new ScrollViewer { Content = _questionBody, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         _askButtons.Children.Add(PanelButton("Answer there", Color.FromArgb(0, 0, 0, 0), Color.FromRgb(0x9C, 0xA3, 0xAF), () => Answer(NotchBridge.AskThere), "Let the assistant ask in its own window"));
         _askButtons.Children.Add(PanelButton("Deny", Color.FromRgb(0x2A, 0x2F, 0x3A), Colors.White, () => Answer(NotchBridge.Deny), "Do not allow this"));
         _askButtons.Children.Add(PanelButton("Allow", Color.FromRgb(0x3D, 0x8B, 0xFF), Colors.White, () => Answer(NotchBridge.Allow), "Allow this once"));
@@ -278,7 +282,7 @@ public sealed partial class NotchWindow
     public void ShowAlert(AiAlert alert)
     {
         ArgumentNullException.ThrowIfNull(alert);
-        if ((!_settings.AiAssistants && alert.Source is not ("plugin" or NotchSources.Telegram)) || _hiddenForFullScreen || !IsVisible)
+        if ((!_settings.AiAssistants && alert.Source is not ("plugin" or "phone" or "game" or NotchSources.Telegram)) || _hiddenForFullScreen || !IsVisible)
         {
             return;
         }
@@ -415,10 +419,13 @@ public sealed partial class NotchWindow
         _askApp.Text = NotchBridge.AppName(m.Source) + (m.Project is { } project ? "  ·  " + project : string.Empty);
         _askTitle.Text = m.Title;
         _askDetail.Text = m.Detail ?? m.Tool ?? string.Empty;
+        _askDetail.FlowDirection = NotchBridge.IsRtl(_askDetail.Text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _askTitle.FlowDirection = NotchBridge.IsRtl(m.Title) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _askDetailBox.Visibility = string.IsNullOrEmpty(_askDetail.Text) ? Visibility.Collapsed : Visibility.Visible;
         _askNote.Text = m.Note ?? string.Empty;
         _askNote.FlowDirection = NotchBridge.IsRtl(m.Note) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _askNote.Visibility = string.IsNullOrEmpty(m.Note) ? Visibility.Collapsed : Visibility.Visible;
+        BuildQuestions(m);
         UpdateAskCount();
 
         // Its height follows what it says (measured free of the previous request's height).
@@ -448,6 +455,40 @@ public sealed partial class NotchWindow
 
         ShowPanel(NotchPanel.Ask, first ? 150 : 0, first ? 320 : 140);
         Arrive(first ? 340 : 180);
+    }
+
+    private void BuildQuestions(NotchMessage message)
+    {
+        _questionBody.Children.Clear(); _questionAnswers.Clear();
+        _askButtons.Children.Clear();
+        _askButtons.Children.Add(PanelButton("Answer there", Colors.Transparent, Colors.Gray, () => Answer(NotchBridge.AskThere), "Return to the assistant"));
+        if (message.Questions is null)
+        {
+            _askButtons.Children.Add(PanelButton("Deny", Color.FromRgb(42,47,58), Colors.White, () => Answer(NotchBridge.Deny), "Deny once"));
+            _askButtons.Children.Add(PanelButton("Allow", Color.FromRgb(61,139,255), Colors.White, () => Answer(NotchBridge.Allow), "Allow once")); return;
+        }
+        foreach (var q in message.Questions.OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            var text = q["question"]?.ToString() ?? "";
+            _questionBody.Children.Add(new TextBlock { Text = text, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,8), FlowDirection = NotchBridge.IsRtl(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight });
+            var choices = new List<(CheckBox Box, string Label)>();
+            foreach (var option in (q["options"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>().Take(12))
+            {
+                var label = option["label"]?.ToString() ?? "";
+                var box = new CheckBox { Content = new TextBlock { Text = label + (option["description"] is { } d ? " · " + d : ""), TextWrapping = TextWrapping.Wrap }, Foreground = Brushes.White, MinHeight = 36, Margin = new Thickness(0,2,0,2) };
+                if (q["multiSelect"]?.ToString() != "true") { box.Checked += (_, _) => { foreach (var choice in choices) { if (!ReferenceEquals(choice.Box, box)) { choice.Box.IsChecked = false; } } }; }
+                choices.Add((box,label)); _questionBody.Children.Add(box);
+            }
+            var other = new TextBox { MaxLength = 2000, MinHeight = 32, Margin = new Thickness(0,6,0,8), ToolTip = "Your own answer (overrides selected options)" };
+            System.Windows.Automation.AutomationProperties.SetName(other, "Answer: " + text); _questionBody.Children.Add(other);
+            _questionAnswers[text] = () => string.IsNullOrWhiteSpace(other.Text) ? string.Join(", ", choices.Where(x => x.Box.IsChecked == true).Select(x => x.Label)) : other.Text.Trim();
+        }
+        _askButtons.Children.Add(PanelButton("Send answer", Color.FromRgb(61,139,255), Colors.White, () =>
+        {
+            var answers = _questionAnswers.ToDictionary(p => p.Key, p => p.Value());
+            if (answers.Values.Any(string.IsNullOrWhiteSpace)) { _askNote.Text = "Answer each question before sending."; _askNote.Visibility = Visibility.Visible; return; }
+            Answer("answer:" + System.Text.Json.JsonSerializer.Serialize(answers));
+        }, "Send these answers to this request"));
     }
 
     private void UpdateAskCount() => _askMore.Text = _asks.Count > 1 ? "+" + (_asks.Count - 1) + " more" : string.Empty;

@@ -11,6 +11,7 @@ import time
 _lock = threading.RLock()
 _family_lock = threading.RLock()
 _rate = {}
+_phones = {}
 ONLINE_SECONDS = 50
 COMMAND_SECONDS = 120
 
@@ -56,7 +57,14 @@ def view(data, owned, me):
         own_commands = [command for command in row.pop('commands', []) if command.get('sender') == me]
         row['last_command_result'] = own_commands[-1].get('result', 'queued') if own_commands else None
         devices.append(row)
-    return {'devices': sorted(devices, key=lambda row: (not row['me'], not row['online'], row['name'])), 'server_time': iso(now)}
+    result = {'devices': sorted(devices, key=lambda row: (not row['me'], not row['online'], row['name'])), 'server_time': iso(now)}
+    for key in list(_phones):
+        if now - _phones[key]['seen'] > ONLINE_SECONDS:
+            _phones.pop(key, None)
+    if (data.get(me) or {}).get('receive_phone'):
+        result['phones'] = [dict(id=sid, name=(data.get(sid) or {}).get('name', 'Phone'), battery=phone['battery'], charging=phone['charging'], notices=phone['notices'])
+                            for sid, phone in _phones.items() if sid in owned and sid != me and phone['uid'] == owned[me]['uid']]
+    return result
 
 def authorize_rate(uid):
     now = time.time()
@@ -82,6 +90,27 @@ def handle(ibox, operation, req, key, session):
             if not isinstance(configs, list) or len(configs) > 200:
                 return 400, {'error': 'Too many device configs'}
             row = data.setdefault(me, {})
+            row['receive_phone'] = req.get('receive_phone') is True and req.get('platform') != 'Android'
+            phone = req.get('phone')
+            if req.get('platform') == 'Android' and isinstance(phone, dict):
+                notices = phone.get('notices') or []
+                if not isinstance(notices, list) or len(notices) > 20:
+                    return 400, {'error': 'Invalid phone summaries'}
+                clean = []
+                for n in notices:
+                    if not isinstance(n, dict):
+                        continue
+                    try:
+                        at = dt.datetime.fromisoformat(str(n.get('at', '')).replace('Z', '+00:00')).timestamp()
+                    except (ValueError, TypeError, OverflowError):
+                        continue
+                    if not -30 <= time.time() - at <= 120:
+                        continue
+                    clean.append(dict(id=text(n.get('id'), 100), app=text(n.get('app'), 80), title=text(n.get('title'), 160), text=text(n.get('text'), 240) or None, at=iso(at)))
+                level = phone.get('battery')
+                _phones[me] = dict(uid=uid, seen=time.time(), battery=level if type(level) is int and 0 <= level <= 100 else None, charging=phone.get('charging') is True, notices=clean)
+            else:
+                _phones.pop(me, None)
             row.update(name=text(req.get('name'), 100), platform=text(req.get('platform'), 24), version=text(req.get('version'), 32),
                        allow_remote=req.get('allow_remote') is True, state=text(req.get('state'), 24),
                        profile_id=text(req.get('profile_id'), 100) or None, profile_name=text(req.get('profile_name')) or None,

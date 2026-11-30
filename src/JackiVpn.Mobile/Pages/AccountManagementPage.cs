@@ -28,6 +28,7 @@ public sealed class AccountManagementPage : ContentPage
         tabs.Add(Action("Devices", async () => { _family = false; await Refresh(); }), 0);
         tabs.Add(Action("Nex Family", async () => { _family = true; await Refresh(); }), 1);
         tabs.Add(Action("Refresh", Refresh), 2); root.Add(tabs);
+        root.Add(Action("Phone notification bridge", async () => await Navigation.PushAsync(new PhoneSharingPage(_services))));
         root.Add(_status); root.Add(_body); Content = new ScrollView { Content = root };
     }
     protected override async void OnAppearing()

@@ -386,7 +386,7 @@ public sealed class AiAssistants : IAsyncDisposable
         await NotchPipeSession.ServeAsync(pipe, TellAsync, AskAsync, ct).ConfigureAwait(false);
     }
 
-    private static string Who(NotchMessage message) => message.Source == NotchSources.Codex ? "chatgpt" : "claude";
+    private static string Who(NotchMessage message) => message.Source == NotchSources.Codex ? "codex" : "claude";
 
     private async Task TellAsync(NotchMessage message)
     {
@@ -437,14 +437,15 @@ public sealed class AiAssistants : IAsyncDisposable
         string decision;
         try
         {
-            decision = NotchPipeSession.Normalize(await ask(message, icon, answering).ConfigureAwait(false));
+            var response = await ask(message, icon, answering).ConfigureAwait(false);
+            decision = NotchBridge.ValidAnswers(message, response) ? response : NotchPipeSession.Normalize(response);
         }
         catch (OperationCanceledException)
         {
             decision = NotchBridge.AskThere;
         }
 
-        _logger.LogInformation("{App} request answered on the notch: {Decision}.", NotchBridge.AppName(message.Source), decision);
+        _logger.LogInformation("{App} request answered on the notch: {Decision}.", NotchBridge.AppName(message.Source), decision.StartsWith("answer:", StringComparison.Ordinal) ? "questionnaire answered" : decision);
         Activity?.Invoke(this, (who, decision == NotchBridge.Deny ? Views.AgentActivity.Done : Views.AgentActivity.Working, icon));
         if (message.Source == NotchSources.Claude)
         {

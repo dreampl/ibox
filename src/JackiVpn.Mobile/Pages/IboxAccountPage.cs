@@ -143,7 +143,7 @@ public sealed class IboxAccountPage : ContentPage
         }, extra);
     }
 
-    private View SignIn(TelegramLogin login, string why, Action<LoginResult> done, View? extra)
+    internal View SignIn(TelegramLogin login, string why, Action<LoginResult> done, View? extra)
     {
         var state = Hint(string.Empty);
         var col = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(16) };
@@ -222,6 +222,8 @@ public sealed class IboxAccountPage : ContentPage
 
         return col;
     }
+
+    internal void CancelSetupLogin() { _login?.Cancel(); }
 
     // ------------------------------------------------------------------ subscription
     private View SubscriptionView()

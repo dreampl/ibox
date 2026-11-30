@@ -53,6 +53,13 @@ public sealed class Notch : Window
         Child = new Viewbox { Width = 16, Height = 16, Child = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M4,11 L20,5 L17,20 L11,15 L8,18 L9,13 L17,8 L10,13 Z"), Fill = Brushes.White } },
     };
 
+    private string? _phoneTitle, _phoneDetail;
+    private readonly DispatcherTimer _phoneTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    public void ShowPhone(string title, string detail)
+    {
+        _phoneTitle = title; _phoneDetail = detail; _phoneTimer.Stop();
+        _pill.Opacity = 1; SetExpanded(true); Render(); _phoneTimer.Start();
+    }
     public void ShowLoginState(Application.Account.TelegramSignInState state)
     {
         _loginState = state;
@@ -213,6 +220,8 @@ public sealed class Notch : Window
             Place();
             RestartFade();
         };
+        _phoneTimer.Tick += (_, _) => { _phoneTimer.Stop(); _phoneTitle = _phoneDetail = null; Render(); };
+        Closed += (_, _) => _phoneTimer.Stop();
         _loginTimer.Tick += (_, _) =>
         {
             _loginTimer.Stop();
@@ -361,6 +370,11 @@ public sealed class Notch : Window
             _server.Text = login.Detail;
             _where.IsVisible = _speed.IsVisible = _musicRow.IsVisible = false;
             _ping.Text = string.Empty;
+        }
+        if (_phoneTitle is { } phoneTitle && _loginState is null)
+        {
+            _line.Text = "Phone · " + phoneTitle; _title.Text = phoneTitle; _server.Text = _phoneDetail;
+            _where.IsVisible = _speed.IsVisible = _musicRow.IsVisible = false; _ping.Text = "";
         }
         Dispatcher.UIThread.Post(() => Resize(animate: true), DispatcherPriority.Background);
     }

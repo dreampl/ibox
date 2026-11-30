@@ -89,7 +89,7 @@ public sealed partial class NotchWindow
     /// </summary>
     public void SetAgentActivity(string source, AgentActivity activity, ImageSource? icon = null)
     {
-        var key = source == "claude" ? "claude" : "chatgpt";
+        var key = source == "claude" ? "claude" : source == "codex" ? "codex" : "chatgpt";
         if (icon is not null)
         {
             _agentIcons[key] = icon;
@@ -125,7 +125,7 @@ public sealed partial class NotchWindow
         Id = key,
         Source = key,
         Kind = "agent",
-        Title = key == "claude" ? "Claude" : "ChatGPT",
+        Title = key == "claude" ? "Claude" : key == "codex" ? "Codex" : "ChatGPT",
         State = activity switch
         {
             AgentActivity.Waiting => ActivityState.Waiting,
@@ -145,9 +145,22 @@ public sealed partial class NotchWindow
             .ThenByDescending(i => i.State == ActivityState.Waiting)
             .ThenByDescending(i => i.Started)
             .ToList();
-        _cluster.Set(all);
+        var colors = all.Where(i => i.Kind == "agent" && i.State is ActivityState.Running or ActivityState.Waiting)
+            .Select(i => i.Source == "claude" ? Color.FromRgb(0xD9,0x77,0x57) : Color.FromRgb(0x4B,0x9C,0xFF)).Distinct().ToList();
+        if (_gameLight) { colors.Add(Color.FromRgb(0xF5,0x32,0x77)); }
+        _body.ActivityColors = colors;
+        _cluster.Set(all.Where(i => i.Kind != "agent").ToList());
         Animate();
         SyncSpin();
+    }
+
+    private bool _gameLight;
+    private int _gameArrival;
+    public void ShowGameStarted(string name)
+    {
+        var stamp = ++_gameArrival; _gameLight = true; CheckFullScreen(); RefreshActivities();
+        ShowAlert(new JackiVpn.Desktop.Services.AiAlert("game", "Gaming", name + " opened", null, null, null));
+        After(5000, () => { if (stamp == _gameArrival) { _gameLight = false; CheckFullScreen(); RefreshActivities(); } });
     }
 
     private bool StepActivity(double dt) => _cluster.Step(dt);
@@ -233,15 +246,16 @@ public sealed partial class NotchWindow
     /// </summary>
     private void SyncSpin()
     {
-        var need = _cluster.NeedsSpin && IsVisible && !_hiddenForFullScreen && !Motion.Reduced;
+        var need = (_cluster.NeedsSpin || _body.ActivityColors.Count > 0) && IsVisible && !_hiddenForFullScreen && !Motion.Reduced;
         if (need && _spin is null)
         {
             _spin = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(62) };
             _spin.Tick += (_, _) =>
             {
                 _cluster.Spin = (_cluster.Spin + 21) % 360;
+                _body.ActivityPhase += 0.065;
                 _body.Refresh();
-                if (!_cluster.NeedsSpin || !IsVisible)
+                if ((_body.ActivityColors.Count == 0 && !_cluster.NeedsSpin) || !IsVisible)
                 {
                     SyncSpin();
                 }

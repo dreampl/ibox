@@ -1,0 +1,9 @@
+IBOX / IBAR 2.3.6
+
+- Full-window setup with three columns of rounded square tonal actions and native icon morphs.
+- Dark Welcome finish, three-second pause, settings application and soft app reveal.
+- Orange Claude / blue Codex lower-edge activity lights; brief magenta recognized-game arrival on Windows notch / IBAR.
+- Claude Code choice/free-text question round-trip. Reconnect Claude hooks after updating. General Codex questions remain in Codex.
+- Optional Android notification and battery bridge through IBOX on the same Telegram account. Sharing, receiving and message text are independent opt-ins, off by default.
+- Optional paired-iPhone ANCS reception on Windows/Linux, subject to iOS permission and adapter support. Linux needs python3-bleak. Battery appears only if exposed by the device.
+- Real phone/adapter validation remains necessary. See RELEASE-NOTES.md and VERIFICATION.md for setup and verification scope.

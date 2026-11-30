@@ -222,6 +222,27 @@ public sealed class NotchBody : FrameworkElement
     /// <summary>For real glass: the average colour of what is behind (the tint that keeps text readable comes from it).</summary>
     public Color BackdropAverage { get; set; } = Color.FromRgb(0x30, 0x30, 0x30);
 
+    public IReadOnlyList<Color> ActivityColors { get; set; } = [];
+    public double ActivityPhase { get; set; }
+    private void DrawActivityEdge(DrawingContext dc, Geometry outline)
+    {
+        if (ActivityColors.Count == 0) { return; }
+        dc.PushClip(outline);
+        for (var i = 0; i < ActivityColors.Count; i++)
+        {
+            var color = ActivityColors[i];
+            var phase = ActivityPhase + i * 1.8;
+            var breath = 0.35 + 0.18 * Math.Sin(phase);
+            var width = BodyWidth * (0.42 + 0.25 * (1 + Math.Sin(phase * 0.7)) / 2);
+            var left = (BodyWidth - width) / 2 + Math.Sin(phase * 0.45) * BodyWidth * 0.09;
+            var glow = new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(0, color.R, color.G, color.B), 0), new(Color.FromArgb((byte)(breath * 90), color.R, color.G, color.B), 1) }, new Point(0,0), new Point(0,1));
+            dc.DrawRectangle(glow, null, new Rect(0, Math.Max(0, BodyHeight - 11), BodyWidth, 11));
+            var edge = new LinearGradientBrush(new GradientStopCollection { new(Colors.Transparent,0), new(Color.FromArgb((byte)(breath * 255),color.R,color.G,color.B),0.5), new(Colors.Transparent,1) }, new Point(0,0), new Point(1,0));
+            dc.DrawRoundedRectangle(edge, null, new Rect(left, BodyHeight - 2.5, width, 2), 1, 1);
+        }
+        dc.Pop();
+    }
+
     protected override void OnRender(DrawingContext drawingContext)
     {
         ArgumentNullException.ThrowIfNull(drawingContext);
@@ -242,6 +263,7 @@ public sealed class NotchBody : FrameworkElement
         {
             DrawGlass(drawingContext, _outline);
         }
+        DrawActivityEdge(drawingContext, _outline);
     }
 
     // ------------------------------------------------------------------ liquid glass

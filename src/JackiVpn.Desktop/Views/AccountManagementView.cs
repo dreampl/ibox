@@ -23,11 +23,15 @@ public sealed class AccountManagementView : DockPanel
         _allow.IsChecked = ibox.Control?.AllowRemote == true;
         _allow.Click += (_, _) => { if (ibox.Control is { } control) { control.AllowRemote = _allow.IsChecked == true; } };
         intro.Children.Add(_allow);
+        var phone = new CheckBox { Content = "Receive my Android phone summaries on this computer / IBAR", IsChecked = ibox.Phone.Receive, Margin = new Thickness(0,8,0,8) };
+        phone.Click += (_, _) => ibox.Phone.Receive = phone.IsChecked == true; intro.Children.Add(phone);
+        intro.Children.Add(new TextBlock { Text = "Enable sharing in Android IBOX → Devices & Nex Family → Phone. The relay holds summaries briefly in memory. Both devices must use the same Telegram account.", TextWrapping = TextWrapping.Wrap });
         intro.Children.Add(Action("Refresh", Refresh)); intro.Children.Add(_status);
         SetDock(intro, Dock.Top); Children.Add(intro);
         var tabs = new TabControl();
         tabs.Items.Add(new TabItem { Header = "Devices", Content = new ScrollViewer { Content = _devices, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
         tabs.Items.Add(new TabItem { Header = "Nex Family", Content = new ScrollViewer { Content = _families, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+        tabs.Items.Add(new TabItem { Header = "iPhone Bluetooth", Content = new ScrollViewer { Content = new PhoneLinkView(((App)System.Windows.Application.Current).PhoneBluetooth, ibox.Tokens.Get("phone-bt") == "yes", enabled => ibox.Tokens.Set("phone-bt", enabled ? "yes" : "no"), id => ibox.Tokens.Set("phone-bt-id", id ?? "")) } });
         Children.Add(tabs);
         Loaded += async (_, _) => { if (ibox.Control is { } control) { control.Changed += OnChanged; } await Refresh(); };
         Unloaded += (_, _) => { if (ibox.Control is { } control) { control.Changed -= OnChanged; } };

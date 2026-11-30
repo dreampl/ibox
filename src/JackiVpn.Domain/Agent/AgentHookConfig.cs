@@ -22,6 +22,7 @@ public static class AgentHookConfig
         ArgumentException.ThrowIfNullOrWhiteSpace(exePath);
         var root = Load(json);
         var hooks = Strip(root, IsOursClaude);
+        Add(hooks, "PreToolUse", ClaudeHandler(exePath, NotchBridge.HookTimeoutSeconds), "AskUserQuestion");
         Add(hooks, "PermissionRequest", ClaudeHandler(exePath, NotchBridge.HookTimeoutSeconds));
         Add(hooks, "Notification", ClaudeHandler(exePath, 10));
         Add(hooks, "UserPromptSubmit", ClaudeHandler(exePath, 5));
@@ -171,7 +172,7 @@ public static class AgentHookConfig
         return hooks;
     }
 
-    private static void Add(JsonObject hooks, string eventName, JsonObject handler)
+    private static void Add(JsonObject hooks, string eventName, JsonObject handler, string? matcher = null)
     {
         if (hooks[eventName] is not JsonArray groups)
         {
@@ -179,6 +180,8 @@ public static class AgentHookConfig
             hooks[eventName] = groups;
         }
 
-        groups.Add(new JsonObject { ["hooks"] = new JsonArray(handler) });
+        var group = new JsonObject { ["hooks"] = new JsonArray(handler) };
+        if (matcher is not null) { group["matcher"] = matcher; }
+        groups.Add(group);
     }
 }

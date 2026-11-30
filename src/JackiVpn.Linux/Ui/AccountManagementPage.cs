@@ -28,14 +28,18 @@ public sealed class AccountManagementPage(Shell shell) : Page(shell)
         allow.IsCheckedChanged += (_, _) => { if (S.Ibox.Control is { } control) { control.AllowRemote = allow.IsChecked == true; } };
         EventHandler changed = (_, _) => Dispatcher.UIThread.Post(() => { if (!_family) { RenderDevices(); } });
         if (S.Ibox.Control is { } service) { service.Changed += changed; Track(() => service.Changed -= changed); }
+        var phone = new CheckBox { Content = "Receive my Android phone summaries", IsChecked = S.Ibox.Phone.Receive };
+        phone.IsCheckedChanged += (_, _) => S.Ibox.Phone.Receive = phone.IsChecked == true;
         return new StackPanel { Spacing = 12, Children =
         {
-            Hint("Your account service receives device names, connection status and config names, without config credentials. Only devices signed in to this Telegram account are listed."), allow,
+            Hint("Your account service receives device names, connection status and config names, without config credentials. Only devices signed in to this Telegram account are listed."), allow, phone,
+            Hint("Enable sharing in Android IBOX → Devices & Nex Family → Phone. Both devices must use the same Telegram account."),
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children =
             {
                 Ghost("Devices", () => { _family = false; _ = RefreshAsync(); }),
                 Ghost("Nex Family", () => { _family = true; _ = RefreshAsync(); }),
                 Ghost("Refresh", () => _ = RefreshAsync()),
+                Ghost("iPhone Bluetooth", () => Shell.ShowDrawer("iPhone Bluetooth", new PhoneSettingsView(Shell))),
             } }, _status, _body,
         } };
     }

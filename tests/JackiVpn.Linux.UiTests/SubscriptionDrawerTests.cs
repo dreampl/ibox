@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using JackiVpn.Linux.Ui;
 using Xunit;
 
@@ -30,6 +32,24 @@ public sealed class SubscriptionDrawerTests
             shell.Subscriptions.Show();
             shell.ShowDrawer("Add subscription", form); shell.CloseDrawer();
             Assert.Null(form.Parent);
+
+            var root = new Grid(); shell.Content = root;
+            _ = shell.ShowTourAsync();
+            Assert.Single(root.Children);
+            Button Find(string label) => root.GetLogicalDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == label);
+            void Click(string label) => Find(label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click("Continue without Telegram");
+            Assert.NotNull(Find("Add and continue"));
+            Click("Add and continue");
+            Assert.Contains(root.GetLogicalDescendants().OfType<TextBlock>(), text => text.Text == "Paste a link first.");
+            root.Measure(new Size(1024, 700)); root.Arrange(new Rect(0, 0, 1024, 700));
+            Assert.All(root.GetLogicalDescendants().OfType<TextBox>(), box => Assert.True(box.Bounds.Width <= 560));
+            var tiles = root.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>().Single();
+            Assert.Equal(3, tiles.Columns);
+            Assert.All(tiles.Children.OfType<Button>(), tile => Assert.Equal(tile.Width, tile.Height));
+            Click("Back");
+            Assert.NotNull(Find("Sign in with Telegram"));
+            Assert.False(shell.Services.Settings.Current.Ui.TourSeen);
         }
         finally
         {

@@ -132,7 +132,7 @@ internal static class AccountWindow
         _signIn = w;
     }
 
-    private static Control SignIn(TelegramLogin login, string why, Action<LoginResult> done, Control? extra)
+    internal static Control SignIn(TelegramLogin login, string why, Action<LoginResult> done, Control? extra)
     {
         var state = W(Hint(string.Empty));
         CancellationTokenSource? cts = null;

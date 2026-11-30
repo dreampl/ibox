@@ -1,4 +1,4 @@
-# IBOX account control 2.3.5
+# IBOX account control 2.3.6
 
 This module extends the existing authenticated IBOX session API. It is not a dashboard-admin API and accepts no user-selected Telegram identity. `jacki_ibox.session` authenticates the Bearer token; all device operations are scoped to that session's Telegram UID.
 
@@ -14,6 +14,14 @@ All requests are JSON POSTs under `/sub/_jp/api/ibox/control/`:
 | `family` | Lists linked families. Authorized family heads can rename, set member caps, remove members, add another Nex account linked to their identity, and obtain member subscription links. |
 
 Session revocation continues to use the existing `sessions` endpoint with `{revoke: sid}`. The client detects a revoked session on its next account pulse and disconnects its active tunnel.
+
+## Optional phone bridge (2.3.6)
+
+The existing `pulse` accepts `receive_phone: true` from an opted-in desktop and `phone: {battery, charging, notices: [{id, app, title, text?, at}]}` from an Android device whose user enabled sharing. The `state`/`pulse` response includes `phones` only for an opted-in receiver on the same authenticated Telegram account. It excludes the receiver itself, revoked source sessions and offline phones. Incoming notices are bounded to twenty per phone, with a 120-second age limit. Message-body sharing is a separate client opt-in, off by default.
+
+Phone notification payloads remain in the module's in-memory cache; they are never written to `ibox-control.json`. Expired/offline entries are removed on subsequent requests. A relay restart clears the cache. Disabling sharing removes the source on its next pulse. The client also filters stale notices and deduplicates arrivals. No new HTTP routes, admin credentials or family permissions are introduced. Notification summaries are stripped from public local AI/MCP responses; the trusted IBAR link can read the opted-in desktop's summaries.
+
+The 2026-11-30 deployment updated only the live and `/root/nex-work/` copies of `jacki_ibox_control.py` after normalized baseline checks; backups end in `.bak-20261130-phone-8fa91a3d`. The main dispatcher and existing Telegram sign-in module, including the concurrent login-result-page work, were retained unchanged. Panel handoff: `G:/amesterdam/deploy-2026-11-30-ibox-phone/`.
 
 The client polls every 15 seconds. Devices are considered offline after 50 seconds without a pulse. Commands expire after 120 seconds, are bounded to three outstanding requests per target, and are rejected after the issuing session is revoked. Clients persist acknowledgement IDs before execution to avoid replay after a restart. Android must remain running with network access; this does not wake an app killed or suspended by the OS. VPN permission must already have been granted on Android.
 

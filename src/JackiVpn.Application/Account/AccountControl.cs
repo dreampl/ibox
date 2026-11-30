@@ -56,9 +56,11 @@ public sealed class AccountControl : IDisposable
     {
         if (!response.Ok)
         {
+            _ibox.Phone.Read(null);
             Devices = Devices.Select(device => device with { Online = false }).ToArray();
             Problem = response.Error; Changed?.Invoke(this, EventArgs.Empty); return;
         }
+        _ibox.Phone.Read(response.Body?["phones"]);
         Problem = null;
         Devices = (response.Body?["devices"] as JsonArray ?? []).OfType<JsonObject>().Select(ParseDevice).ToArray();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -83,7 +85,8 @@ public sealed class AccountControl : IDisposable
             catch (Exception) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) when (ex is ServiceUnreachableException or InvalidOperationException or HttpRequestException or IOException or JsonException)
             {
-                Devices = Devices.Select(device => device with { Online = false }).ToArray();
+                _ibox.Phone.Read(null);
+            Devices = Devices.Select(device => device with { Online = false }).ToArray();
                 Problem = "Account control is temporarily unavailable.";
                 _log?.LogDebug("Account control update failed ({Kind}).", ex.GetType().Name);
                 Changed?.Invoke(this, EventArgs.Empty);
@@ -102,6 +105,7 @@ public sealed class AccountControl : IDisposable
             var result = await _ibox.Account.ControlAsync("pulse", new
             {
                 name = IboxServices.DeviceName(_platform), platform = _platform, version = _version,
+                receive_phone = _ibox.Phone.Receive, phone = _platform == "Android" ? _ibox.Phone.Payload() : null,
                 allow_remote = AllowRemote, state = status.State.ToString(), profile_id = status.ProfileId,
                 profile_name = status.ProfileName, connected_since = status.ConnectedSinceUtc,
                 configs = profiles.Take(200).Select(p => new { id = p.Id, name = p.DisplayName }),

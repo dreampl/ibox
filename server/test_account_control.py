@@ -19,6 +19,34 @@ class AccountControlTests(unittest.TestCase):
         self.ibox = types.SimpleNamespace(_lk=threading.Lock(), TTL_SESSION=10000, doc=lambda: self.doc,
                          D={'DATA': self.temp.name, 'audit': lambda *args, **kwargs: None})
         api._rate.clear()
+        api._phones.clear()
+
+    def test_phone_summaries_require_recipient_opt_in_and_stay_out_of_disk(self):
+        now = api.iso(time.time())
+        self.call('pulse', {'platform': 'Android', 'phone': {'battery': 19, 'notices': [{'id': 'n1', 'app': 'Messages', 'title': 'Private title', 'text': 'Private body', 'at': now}]}}, self.b)
+        self.assertNotIn('phones', self.call('state')[1])
+        self.call('pulse', {'platform': 'Windows', 'receive_phone': True}, self.a)
+        phones = self.call('state')[1]['phones']
+        self.assertEqual(phones[0]['battery'], 19)
+        self.assertEqual(phones[0]['notices'][0]['title'], 'Private title')
+        self.assertNotIn('Private title', Path(self.temp.name, 'ibox-control.json').read_text())
+        self.call('pulse', {'platform': 'Linux', 'receive_phone': True}, self.other)
+        self.assertEqual(self.call('state', session=self.other)[1]['phones'], [])
+
+    def test_disabling_sharing_and_revocation_remove_phone_visibility(self):
+        self.call('pulse', {'platform': 'Windows', 'receive_phone': True}, self.a)
+        self.call('pulse', {'platform': 'Android', 'phone': {'notices': []}}, self.b)
+        self.assertEqual(len(self.call('state')[1]['phones']), 1)
+        self.call('pulse', {'platform': 'Android'}, self.b)
+        self.assertEqual(self.call('state')[1]['phones'], [])
+        self.call('pulse', {'platform': 'Android', 'phone': {'notices': []}}, self.b)
+        self.doc['sessions'].pop('hash-b')
+        self.assertEqual(self.call('state')[1]['phones'], [])
+
+    def test_expired_phone_notices_are_not_relayed(self):
+        self.call('pulse', {'platform': 'Windows', 'receive_phone': True}, self.a)
+        self.call('pulse', {'platform': 'Android', 'phone': {'notices': [{'id': 'old', 'at': api.iso(time.time() - 180)}]}}, self.b)
+        self.assertEqual(self.call('state')[1]['phones'][0]['notices'], [])
     def tearDown(self):
         self.temp.cleanup()
     def call(self, operation, request=None, session=None):

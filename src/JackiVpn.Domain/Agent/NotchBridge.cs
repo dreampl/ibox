@@ -63,6 +63,12 @@ public static class NotchBridge
         var project = Project(Text(input, "cwd"));
         switch (Text(input, "hook_event_name"))
         {
+            case "PreToolUse" when source == NotchSources.Claude && Text(input, "tool_name") == "AskUserQuestion":
+            {
+                if (input["tool_input"]?["questions"] is not JsonArray questions || questions.Count is < 1 or > 4 || questions.OfType<JsonObject>().Any(q => string.IsNullOrWhiteSpace(Text(q,"question")))) { return null; }
+                return new NotchMessage { Kind = NotchMessage.Ask, Source = source, Title = "Your answer", Tool = "AskUserQuestion", Project = project, Questions = (JsonArray)questions.DeepClone() };
+            }
+
             case "PermissionRequest":
             {
                 var tool = Text(input, "tool_name") ?? "a tool";
@@ -127,6 +133,23 @@ public static class NotchBridge
         Deny => """{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"Denied on the IBOX notch."}}}""",
         _ => null,
     };
+
+    public static bool ValidAnswers(NotchMessage message, string? decision)
+    {
+        if (message.Source != NotchSources.Claude || message.Questions is not { Count: > 0 } questions || decision is null || !decision.StartsWith("answer:", StringComparison.Ordinal) || decision.Length > 12000) { return false; }
+        try
+        {
+            if (JsonNode.Parse(decision[7..]) is not JsonObject answers || answers.Count != questions.Count) { return false; }
+            return questions.OfType<JsonObject>().All(q => answers[q["question"]!.GetValue<string>()] is JsonValue v && v.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer) && answer.Length <= 2000);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException) { return false; }
+    }
+    public static string? HookOutput(NotchMessage message, string? decision)
+    {
+        if (message.Questions is null) { return HookOutput(decision); }
+        if (!ValidAnswers(message, decision)) { return null; }
+        return new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PreToolUse", ["permissionDecision"] = "allow", ["updatedInput"] = new JsonObject { ["questions"] = message.Questions.DeepClone(), ["answers"] = JsonNode.Parse(decision![7..]) } } }.ToJsonString();
+    }
 
     public static string AppName(string source) => source switch { NotchSources.Telegram => "Telegram", NotchSources.Codex => "Codex", "plugin" => "IBAR", "chat" => "IBAR chat", _ => "Claude Code" };
 
@@ -355,6 +378,8 @@ public sealed record NotchMessage
 
     /// <summary>For <see cref="StateKind"/>: working, done or error.</summary>
     public string? State { get; init; }
+
+    public JsonArray? Questions { get; init; }
 
     public bool IsAsk => Kind == Ask;
 }

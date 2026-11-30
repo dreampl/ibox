@@ -86,6 +86,7 @@ public static partial class Ecosystem
             DualVpnText = dual.IsConfigured ? s.DualVpn.Describe(s.Orchestrator.Status.State) : null,
             Network = facts.Ssid ?? facts.AdDomain ?? facts.DnsSuffix,
             News = s.News.Unread,
+            Phones = s.Ibox.Phone.Current,
         };
     }
 

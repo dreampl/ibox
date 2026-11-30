@@ -65,7 +65,8 @@ public static class NotchPipeSession
         string decision;
         try
         {
-            decision = Normalize(await ask(message, answering.Token).ConfigureAwait(false));
+            var response = await ask(message, answering.Token).ConfigureAwait(false);
+            decision = NotchBridge.ValidAnswers(message, response) ? response : Normalize(response);
         }
         catch (OperationCanceledException)
         {

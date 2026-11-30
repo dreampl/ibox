@@ -130,6 +130,8 @@ public sealed class Shell : Window, INotificationSink
     private bool _closing;
     private readonly StartupMark _startupMark = new();
     private bool _showingSplash = true;
+    internal BluetoothPhoneClient PhoneBluetooth { get; } = new();
+    private readonly Domain.Bar.PhoneInbox _phoneInbox = new();
     private readonly Grid _drawer = new() { IsVisible = false };
     private Action? _drawerClosed;
     private ContentControl? _drawerBody;
@@ -588,28 +590,33 @@ public sealed class Shell : Window, INotificationSink
     }
 
     /// <summary>The first-start tour (also from About); ending it with nothing set up opens Subscriptions.</summary>
-    private async Task FirstRunAsync(bool tour)
-    {
-        if (tour)
-        {
-            await ShowTourAsync();
-        }
+    private Task FirstRunAsync(bool tour) => ShowTourAsync();
 
-        if (Services.Ibox.ShouldOfferSignIn)
-        {
-            AccountWindow.ShowSignIn(this, Services.Ibox, firstRun: true);
-        }
-    }
-
+    private EasySetupView? _setup;
     public async Task ShowTourAsync()
     {
-        var servers = (await Services.ServersAsync(Lifetime.Token)).Count;
-        var addFirst = await TourDialog.RunAsync(this, servers > 0);
-        Services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } });
-        if (addFirst)
+        if (_setup is not null || Content is not Grid root) { return; }
+        _setup = new EasySetupView(this);
+        KeyboardNavigation.SetTabNavigation(_setup, KeyboardNavigationMode.Cycle);
+        Grid.SetColumnSpan(_setup, 2); _setup.ZIndex = 200; _drawer.ZIndex = 300;
+        root.Children.Add(_setup); _setup.Focusable = true; _setup.Focus();
+        await _setup.Completion;
+    }
+    internal async Task FinishSetupAsync(EasySetupView view)
+    {
+        if (Content is not Grid root || !ReferenceEquals(view, _setup)) { return; }
+        if (!Services.Settings.Current.Ui.ReduceMotion)
         {
-            Navigate(Subscriptions);
+            view.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(500) }]; view.Opacity = 0;
+            foreach (var child in root.Children.Where(c => !ReferenceEquals(c, view)))
+            {
+                child.Opacity = 0;
+                child.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(650), Delay = TimeSpan.FromMilliseconds(Grid.GetColumn(child) * 100) }];
+                Dispatcher.UIThread.Post(() => child.Opacity = 1);
+            }
+            await Task.Delay(520, Lifetime.Token);
         }
+        root.Children.Remove(view); _setup = null;
     }
     /// <summary>A small modal text prompt (rename, …). Null when cancelled.</summary>
     public async Task<string?> PromptAsync(string title, string label, string? value)
@@ -803,6 +810,14 @@ public sealed class Shell : Window, INotificationSink
             Services.Agent.Sync();
             Services.Orchestrator.StatusChanged += (_, st) => Dispatcher.UIThread.Post(() => _notch?.Update(st));
             Services.NowPlaying.Changed += (_, item) => Dispatcher.UIThread.Post(() => _notch?.SetNowPlaying(item));
+            Services.Ibox.Phone.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                foreach (var alert in _phoneInbox.Update(Services.Ibox.Phone.Current)) { _notch?.ShowPhone(alert.Title, alert.Detail); }
+            });
+            PhoneBluetooth.Received += data => Dispatcher.UIThread.Post(() =>
+            {
+                if (data["kind"]?.ToString() == "notice") { _notch?.ShowPhone(data["title"]?.ToString() ?? "Phone", data["app"]?.ToString() ?? "iPhone"); }
+            });
             Services.Ibox.LoginStateChanged += (_, state) => Dispatcher.UIThread.Post(() => _notch?.ShowLoginState(state));
             SyncNotch(Services.Settings.Current.Ui.Notch);
             var tour = Application.Onboarding.Tour.ShouldShow(Services.Settings.Current.Ui.TourSeen, (await Services.ServersAsync(Lifetime.Token)).Count);
@@ -841,6 +856,7 @@ public sealed class Shell : Window, INotificationSink
         }
         finally
         {
+            PhoneBluetooth.Dispose();
             _notch?.Close();
             await Lifetime.CancelAsync();
             await Services.DisposeAsync();

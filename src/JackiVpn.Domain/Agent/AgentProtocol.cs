@@ -115,6 +115,7 @@ public sealed record AgentEco
 
     /// <summary>Unread news from the provider's owner, newest first (never the subscription it came through).</summary>
     public IReadOnlyList<AgentNews>? News { get; init; }
+    public IReadOnlyList<Bar.PhoneSnapshot>? Phones { get; init; }
 }
 
 /// <summary>One unread message from the provider: <see cref="Id"/> is unique across subscriptions.</summary>
