@@ -20,7 +20,7 @@ public sealed class WorkspacePage(Shell shell, string title, string glyph, param
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         foreach (var page in pages)
         {
-            var button = new Button { Content = page.Title, Padding = new Thickness(18, 11), BorderThickness = new Thickness(0) };
+            var button = new Button { Content = page.Title, CornerRadius=new CornerRadius(10), FontSize=13, FontWeight=FontWeight.SemiBold, Padding = new Thickness(18, 11), BorderThickness = new Thickness(0) };
             button.Click += (_, _) => Select(page);
             _buttons.Add(button);
             bar.Children.Add(button);
@@ -28,7 +28,7 @@ public sealed class WorkspacePage(Shell shell, string title, string glyph, param
         var root = new DockPanel();
         var header = new Border
         {
-            Background = new SolidColorBrush(Look.P.Card), CornerRadius = new CornerRadius(12), Padding = new Thickness(4),
+            Background = new SolidColorBrush(Look.P.Card), CornerRadius = new CornerRadius(14), Padding = new Thickness(4),
             Margin = new Thickness(20, 4, 24, 16),
             Child = new ScrollViewer { Content = bar, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled },
         };

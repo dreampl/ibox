@@ -43,7 +43,9 @@ public sealed class ServersPage(Shell shell) : Page(shell)
             Spacing = 8,
             Children =
             {
-                Ghost("Paste / Import…", () => _ = ImportClipboardAsync()),
+                Ghost("Subscriptions", Shell.ShowSubscriptions),
+                Ghost("Paste / Import…", ShowImport),
+                Ghost("From clipboard", () => _ = ImportClipboardAsync()),
                 Ghost("From file…", () => _ = ImportFileAsync()),
                 _testOrb,
                 _testButton,
@@ -65,16 +67,11 @@ public sealed class ServersPage(Shell shell) : Page(shell)
         EventHandler<Application.Subscriptions.SubscriptionUpdateReport> updated = (_, _) => Dispatcher.UIThread.Post(() => _ = LoadAsync());
         S.SubscriptionService.Updated += updated;
         Track(() => S.SubscriptionService.Updated -= updated);
-        EventHandler dualChanged = (_, _) => Dispatcher.UIThread.Post(RenderDual);
-        S.DualVpn.Changed += dualChanged;
-        Track(() => S.DualVpn.Changed -= dualChanged);
-        RenderDual();
         return new StackPanel
         {
             Children =
             {
                 Header("Servers", "All your servers, grouped by subscription. Press Connect (or double-click) to use one; the green dot shows the one in use.", actions),
-                _dual,
                 new DockPanel { Margin = new Thickness(0, 0, 0, 12), LastChildFill = false, Children = { Right(_count), _search } },
                 _list,
             },
@@ -83,8 +80,15 @@ public sealed class ServersPage(Shell shell) : Page(shell)
 
     public override void OnShown()
     {
-        RenderDual();
         _ = LoadAsync();
+    }
+
+    internal Control CompanyVpnCard() { RenderDual();return _dual; }
+    private void ShowImport()
+    {
+        var input=new TextBox { AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=180,PlaceholderText="Subscription or configuration links" };var status=Hint("");
+        var import=Primary("Import",()=>_=Guard(async()=>{ if(string.IsNullOrWhiteSpace(input.Text)) { status.Text="Paste a subscription or config first.";return; }await ImportTextAsync(input.Text);Shell.CloseDrawer(); }));
+        Shell.ShowDialog("Paste / Import",new StackPanel { Spacing=16,Children={input,status,import} });
     }
 
     /// <summary>Dual VPN: a second VPN to a company or another server, next to IBOX (set up, on/off, status).</summary>

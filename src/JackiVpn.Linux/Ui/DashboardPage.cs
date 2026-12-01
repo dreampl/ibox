@@ -280,7 +280,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         Track(clock.Stop);
         Apply(S.Orchestrator.Status);
         ShowOurServer(S.Privacy.Detector.Current);
-        var cards = new Grid { ColumnDefinitions = new ColumnDefinitions("1.1*,*,1.1*"), ColumnSpacing = 16 };
+        var cards = new Grid { ColumnDefinitions = new ColumnDefinitions("1.32*,*,*"), ColumnSpacing = 20 };
         traffic.VerticalAlignment = speed.VerticalAlignment = server.VerticalAlignment = VerticalAlignment.Stretch;
         cards.Children.Add(traffic);
         Grid.SetColumn(speed, 1);
@@ -305,7 +305,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         EventHandler devicesChanged = (_, _) => Dispatcher.UIThread.Post(RenderDevices);
         if (S.Ibox.Control is { } control) { control.Changed += devicesChanged; Track(() => control.Changed -= devicesChanged); }
         RenderDevices();
-        return new ScrollViewer { Content = new StackPanel { Spacing = 18, Margin = new Thickness(20, 8, 24, 24), Children = { devices, hero, cards, _plan } } };
+        return new ScrollViewer { Content = new StackPanel { Spacing = 20, Margin = new Thickness(20, 10, 30, 26), Children = { devices, hero, cards, _plan } } };
     }
 
     private void ShowOurServer(Application.Privacy.OurServerFinding? f)
@@ -379,7 +379,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         var middle = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(24, 6, 0, 0), Children = { location, tiles, statusBlock } };
         Grid.SetColumn(middle, 1);
         var inner = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(22, 22, 26, 24), Children = { _orb, middle } };
-        return Clay(new Grid { MinHeight = 300, Children = { _glow, _map, inner } }, new Thickness(0), 30, raised: true);
+        return Clay(new Grid { MinHeight = 282, Children = { _glow, _map, inner } }, new Thickness(0), 30, raised: true);
     }
 
     /// <summary>A clay tile holding a choice (TUN / proxy); the chosen one gets an accent rim.</summary>
@@ -463,7 +463,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         figures.Children.Add(Figure(Icons.Down, Chart1, _down, _downTotal, 0));
         figures.Children.Add(Figure(Icons.Up, Chart2, _up, _upTotal, 1));
         _chart = new TrafficChart { Height = 150, Margin = new Thickness(0, 18, 0, 0) };
-        return Clay(new StackPanel { Children = { CardTitle(Icons.Pulse, "Live Traffic", legend), figures, _chart } }, new Thickness(22, 20), 26);
+        return Clay(new StackPanel { Children = { CardTitle(Icons.Pulse, "Live Traffic", legend), figures, _chart } }, new Thickness(20, 18), 26);
     }
 
     private static Grid Figure(string glyph, Color color, TextBlock value, TextBlock caption, int column)
@@ -502,7 +502,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         {
             Background = AccentGradient,
             Foreground = Brushes.White,
-            CornerRadius = new CornerRadius(24),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(0, 12),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
@@ -511,7 +511,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         };
         _speedButton.Click += (_, _) => _ = RunSpeedTestAsync();
         _speedNote = new TextBlock { FontSize = 11.5, Foreground = B(Muted), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap, Text = "Through the VPN (Cloudflare)." };
-        return Clay(new StackPanel { Children = { CardTitle(Icons.Gauge, "Speed Test"), dial, stats, _speedButton, _speedNote } }, new Thickness(22, 20), 26);
+        return Clay(new StackPanel { Children = { CardTitle(Icons.Gauge, "Speed Test"), dial, stats, _speedButton, _speedNote } }, new Thickness(20, 18), 26);
     }
 
     private static TextBlock SpeedValue() => new() { Text = "–", FontWeight = FontWeight.SemiBold, FontSize = 13, Foreground = B(Text), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
@@ -569,7 +569,7 @@ public sealed class DashboardPage(Shell shell) : Page(shell)
         tiles.Children.Add(InfoTile(Icons.Shield, Text2, _tileProtocol, 2));
         var switchButton = Outline("Switch Server", () => Shell.Navigate(Shell.Servers), Icons.Swap);
         switchButton.Margin = new Thickness(0, 16, 0, 0);
-        return Clay(new StackPanel { Children = { CardTitle(Icons.Servers, "Server", state), current, tiles, switchButton } }, new Thickness(22, 20), 26);
+        return Clay(new StackPanel { Children = { CardTitle(Icons.Servers, "Server", state), current, tiles, switchButton } }, new Thickness(20, 18), 26);
     }
 
     private static Border InfoTile(string glyph, Color color, TextBlock text, int column)

@@ -762,7 +762,7 @@ public sealed class SettingsPage(Shell shell) : OptionsPage(shell)
     private static string AgentConfig() =>
         "{\n  \"mcpServers\": {\n    \"ibox\": {\n      \"command\": " + System.Text.Json.JsonSerializer.Serialize(Environment.ProcessPath ?? "jackivpn") + ",\n      \"args\": [\"mcp\"]\n    }\n  }\n}";
 
-    public override string Title => "Settings";
+    public override string Title => "General";
 
     public override string Glyph => Icons.Settings;
 
@@ -782,9 +782,10 @@ public sealed class SettingsPage(Shell shell) : OptionsPage(shell)
             Row("Now playing", "Music or video from your players (MPRIS, needs playerctl), with play/pause and skip.", Toggle(Cur.Ui.Notch.ShowNowPlaying, v => S.Settings.Update(x => x with { Ui = x.Ui with { Notch = x.Ui.Notch with { ShowNowPlaying = v } } })))),
         Section("AI agents (MCP) & command line", "Lets an AI assistant (Claude, any MCP client) or scripts on this computer see the status, servers and rules through jackivpn ctl / jackivpn mcp. Only programs running as you can reach it; nothing is opened to the network.",
             Row("Allow agent control", null, Toggle(Cur.Agent.Enabled, v => S.Settings.Update(x => x with { Agent = x.Agent with { Enabled = v, AllowChanges = v && x.Agent.AllowChanges } }))),
-            Row("Allow changes", "Connect, disconnect, switch server and mode, add or remove rules, change DNS. Off = read only.", Toggle(Cur.Agent.AllowChanges, v => S.Settings.Update(x => x with { Agent = x.Agent with { AllowChanges = v } }))),
+            Row("Allow changes", "Connect, switch servers, manage subscriptions, import configs, change routing and DNS. Off = read only.", Toggle(Cur.Agent.AllowChanges, v => S.Settings.Update(x => x with { Agent = x.Agent with { AllowChanges = v } }))),
             Row("MCP client configuration", null, Ghost("Copy", () => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(AgentConfig()))),
             new TextBox { Text = AgentConfig(), IsReadOnly = true, FontFamily = new FontFamily("monospace"), FontSize = 12, TextWrapping = TextWrapping.Wrap }),
+        Section("Automations", "Connection watchdog, trusted Wi-Fi and scheduled subscription refresh.", Ghost("Manage automations",()=>{ var page=new AutomationsPage(Shell);page.Show();Shell.ShowDrawer("Automations",page,()=>page.Reset(),width:820); })),
         Section("Startup", null,
             Row("Connect automatically on start", "Uses smart selection or your default server, as configured.", Toggle(Cur.Startup.AutoConnect, v => Set(x => x with { Startup = x.Startup with { AutoConnect = v } })))),
         Section("Friendly apps", "IBOX works with Alita instead of around it: never cuts, limits or slows it.",
@@ -942,7 +943,7 @@ public sealed class AboutPage(Shell shell) : Page(shell)
                         Hint("Data folder: " + S.DataDir),
                     },
                 }),
-                Section("Updates", "Signed relay downloads with GitHub fallback", Ghost("Explore releases", () => Shell.ShowDrawer("IBOX releases", new UpdateReviewView(Shell)))),
+                Section("Updates", "Signed relay downloads with GitHub fallback", Ghost("View updates", () => Shell.ShowDrawer("IBOX releases", new UpdateReviewView(Shell),width:820))),
                 Section("Privacy", null, Caption("Telegram sign-in is optional. Subscription links and credentials are stored encrypted on this computer; logs are redacted.")),
                 Section("Components", null, components),
             },

@@ -65,6 +65,27 @@ public sealed class IboxAccountTests
         server.Seen.Should().HaveCount(1);
     }
 
+    [Fact]
+    public async Task Starting_login_recovers_from_a_gateway_error_without_changing_the_verifier()
+    {
+        var(account,server,_)=Panel();var calls=0;
+        server.Answer=(_,_)=>++calls==1?Json(HttpStatusCode.BadGateway,"{}"):Json(HttpStatusCode.OK,"{\"nonce\":\"stable\",\"url\":\"https://t.me/Jacki_core_bot\",\"ttl\":600}");
+        var challenge=await account.Login.StartAsync("Linux",TestContext.Current.CancellationToken);
+        server.Seen.Should().HaveCount(2);server.Seen.Select(s=>s.Body["vh"]!.ToString()).Distinct().Should().ContainSingle().Which.Should().Be(TelegramLogin.Hash(challenge.Verifier));
+    }
+    [Fact]
+    public async Task Login_rejection_is_not_retried()
+    {
+        var(account,server,_)=Panel();server.Answer=(_,_)=>Json(HttpStatusCode.Forbidden,"{\"error\":\"Rejected\"}");
+        await account.Invoking(a=>a.Login.StartOfficialAsync("Linux",TestContext.Current.CancellationToken)).Should().ThrowAsync<LoginFailedException>().WithMessage("Rejected");server.Seen.Should().ContainSingle();
+    }
+    [Fact]
+    public async Task Cancelling_the_initial_login_stops_automatic_retries()
+    {
+        var(account,server,_)=Panel();using var stop=new CancellationTokenSource();server.Answer=(_,_)=>{stop.Cancel();return Json(HttpStatusCode.ServiceUnavailable,"{}");};
+        await account.Invoking(a=>a.Login.StartAsync("Linux",stop.Token)).Should().ThrowAsync<OperationCanceledException>();server.Seen.Should().ContainSingle();
+    }
+
     /// <summary>Answers by path; records what the app sent.</summary>
     private sealed class FakeServer : HttpMessageHandler
     {

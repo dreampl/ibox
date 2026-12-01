@@ -32,11 +32,10 @@ internal sealed class EasySetupView : Border
         _actions.SizeChanged += (_,_) => { foreach(var tile in _actions.Children.OfType<Button>()) { tile.Width=tile.Height=Math.Max(72,Math.Min(156,_actions.Bounds.Width/3-12)); } };
         Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = new StackPanel { Width = 880, Margin = new Thickness(28), VerticalAlignment = VerticalAlignment.Center, Spacing = 18, Children = { _hero, _step, _body } } };
         if (!Reduced) { _body.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(240) }]; }
-        Account();
+        if (shell.Services.Ibox.SignedIn) { _ = Import(); } else { Account(); }
         if (Child is Viewbox { Child: StackPanel stage })
         {
-            var advanced = new Button { Content = "Advanced setup · appearance & language", HorizontalAlignment=HorizontalAlignment.Center };
-            advanced.Click += (_,_) => Advanced(); stage.Children.Add(advanced);
+            var advanced = Ghost("Advanced setup · appearance & language", Advanced);advanced.HorizontalAlignment=HorizontalAlignment.Stretch;advanced.Margin=new Thickness(0,14,0,0); stage.Children.Add(advanced);
         }
     }
     public Task Completion => _done.Task;
@@ -46,7 +45,7 @@ internal sealed class EasySetupView : Border
         Background = B(Ui.Window); _step.Foreground = B(Text2); _step.HorizontalAlignment = HorizontalAlignment.Left;
         if (Child is Viewbox { Child: StackPanel stage }) { stage.Children[0].IsVisible = true; }
         _body.Opacity = 0; _body.Children.Clear(); _actions.Children.Clear();
-        var heading = T(title, 30, FontWeight.SemiBold); heading.TextWrapping = TextWrapping.Wrap;
+        var heading = T(title, 24, FontWeight.SemiBold); heading.TextWrapping = TextWrapping.Wrap;
         var text = T(detail, 14, color: Text2); text.TextWrapping = TextWrapping.Wrap;
         AddBody(heading); AddBody(text);
         _body.Children.Add(_actions);
@@ -179,6 +178,7 @@ internal sealed class EasySetupView : Border
         await Task.Delay(3000, _shell.Lifetime.Token);
         AddBody(T("Applying your settings…", 14, color: Colors.White));
         await _shell.Servers.LoadAsync();
+        new SetupProgress(_shell.Services.DataDir).Complete();
         _shell.Services.Settings.Update(s => s with { Ui = s.Ui with { TourSeen = true } }); _shell.Services.Ibox.MarkSignInOffered();
         await Task.Delay(1000, _shell.Lifetime.Token);
         _shell.Navigate(choose ? _shell.Servers : _shell.Dashboard);

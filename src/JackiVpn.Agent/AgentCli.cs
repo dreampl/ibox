@@ -24,6 +24,14 @@ public static class AgentCli
           {exe} dns                            which DNS is used outside the tunnel
           {exe} dns smart|system               smart (fastest clean per network) or the network's own
           {exe} dns manual ADDRESS [--doh HOST] a DNS of your own
+          {exe} subscriptions                  subscription ids, names and server counts (Linux)
+          {exe} subscription add URL [NAME]    add and refresh a subscription (Linux)
+          {exe} subscription refresh ID        refresh one subscription (Linux)
+          {exe} subscription remove ID --yes   delete subscription and its servers (Linux)
+          {exe} import CONFIG-LINK             import a config link (Linux)
+          {exe} overview                       traffic, usage, network and company VPN
+          {exe} traffic normal|eco|gaming|streaming|work
+          {exe} dualvpn on|off                  company VPN (configure it in the app first)
           {exe} speedtest                      download / upload / ping through the VPN
           {exe} mcp                            MCP server on stdin/stdout for AI agents (Claude, …)
           {exe} hook claude|codex              Claude Code / Codex hook: requests and notifications on the notch
@@ -59,6 +67,16 @@ public static class AgentCli
         var rest = args.Where(a => a != "--json").ToArray();
         (string Method, object? Params)? call = rest switch
         {
+            ["subscriptions"] => (AgentMethods.ListSubscriptions, null),
+            ["subscription", "add", var url] => (AgentMethods.AddSubscription, new { url }),
+            ["subscription", "add", var url, var name] => (AgentMethods.AddSubscription, new { url, name }),
+            ["subscription", "refresh", var sid] => (AgentMethods.RefreshSubscription, new { id = sid }),
+            ["subscription", "remove", var sid, "--yes"] => (AgentMethods.RemoveSubscription, new { id = sid }),
+            ["import", var config] => (AgentMethods.ImportProfiles, new { text = config }),
+            ["overview"] => (AgentMethods.EcoStatus, null),
+            ["traffic", var traffic] => (AgentMethods.SetTraffic, new { mode = traffic }),
+            ["dualvpn", "on"] => (AgentMethods.SetDualVpn, new { on = true }),
+            ["dualvpn", "off"] => (AgentMethods.SetDualVpn, new { on = false }),
             ["status"] => (AgentMethods.Status, null),
             ["servers"] => (AgentMethods.ListServers, null),
             ["servers", var f, ..] => (AgentMethods.ListServers, new { filter = f }),
@@ -99,6 +117,11 @@ public static class AgentCli
         catch (AgentUnavailableException ex)
         {
             await error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return 3;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            await error.WriteLineAsync("IBOX control connection was interrupted. Check the app and retry.").ConfigureAwait(false);
             return 3;
         }
     }

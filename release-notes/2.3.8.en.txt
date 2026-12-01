@@ -1,0 +1,14 @@
+# IBOX 2.3.8 · Linux fixes
+
+- Rounded navigation rail, labeled profile and connection status; account, family and music actions move to the header.
+- Windows-aligned control radii, tabs, spacing and dashboard card proportions, with bundled Open Sans fonts.
+- Independent subscription drawer, company settings under Routing and matching Settings tab order.
+- Import, confirmation, rename and Dual VPN forms use drawers with return to the previous panel.
+- The full-window setup experience appears once even when legacy servers or account settings exist.
+- Update results and errors are visible; downloads survive drawer closure. Package selection follows the running DEB or portable copy.
+- Successful DEB installation offers Restart IBOX. Download pause is disabled during system installation.
+- Bounded retries preserve the verifier on transient Telegram sign-in start errors. Linux falls back to the HTTPS link if launching the Telegram deep link fails.
+
+Linux packages are ready for review. Public release publication requires owner approval. Real account sign-in and OS-approved upgrade installation still need testing on the user's device.
+
+- Animated IBOX terminal with live subscription, config import, traffic and company VPN controls, plus Persian and English shell guides.

@@ -11,6 +11,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>JackiVpn.Linux.UiTests</_Parameter1>
+    </AssemblyAttribute>
     <ProjectReference Include="..\JackiVpn.Application\JackiVpn.Application.csproj" />
     <ProjectReference Include="..\JackiVpn.Infrastructure\JackiVpn.Infrastructure.csproj" />
     <ProjectReference Include="..\JackiVpn.Agent\JackiVpn.Agent.csproj" />
@@ -21,7 +24,10 @@
 
   <ItemGroup>
     <None Include="..\..\assets\rulesets\*.srs" Link="rulesets-seed\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <AvaloniaResource Include="../JackiVpn.Mobile/Resources/Fonts/OpenSans-Regular.ttf" Link="Assets/Fonts/OpenSans-Regular.ttf" />
+    <AvaloniaResource Include="../JackiVpn.Mobile/Resources/Fonts/OpenSans-Semibold.ttf" Link="Assets/Fonts/OpenSans-Semibold.ttf" />
     <None Update="phone_ble.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../docs/linux-shell.*.md" Link="docs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

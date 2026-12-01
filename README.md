@@ -4,9 +4,11 @@ Windows · Android · Linux
 
 [فارسی](#فارسی) · [English](#english) · [Downloads / دانلود](https://github.com/dreampl/ibox/releases) · [Changes in 2.3.4](release-notes/2.3.4.md)
 
-IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.7** است.
+IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.8** است.
 
-IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.7**.
+IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.8**.
+
+[اصلاحات لینوکس و ورود تلگرام در ۲.۳.۸ / Linux and sign-in fixes](release-notes/2.3.8.md). بستهٔ تست لینوکس آماده است؛ انتشار عمومی این نسخه هنوز انجام نشده است.
 
 [تغییرات و راهنمای قابلیت‌های ۲.۳.۶ / 2.3.7 changes and setup](release-notes/2.3.7.md): full-window onboarding, three-column square action tiles, icon morphs, assistant/game notch lighting and optional phone notification sharing. Android sharing needs IBOX on both the phone and the receiving computer; standalone IBAR reads that computer's IBOX link. Paired-iPhone Bluetooth uses ANCS and depends on device/adapter support. Linux needs the optional `python3-bleak` package for that Bluetooth path.
 
@@ -229,3 +231,7 @@ Windows includes **IBOX - Emergency network restore** in Start. Report issues on
 - [2.3.4 compared with 2.3.2, Persian and English](release-notes/2.3.4.md)
 - [2.3.7 release notes, English](release-notes/2.3.7.en.txt)
 - [Project license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt)
+
+### Linux terminal / ترمینال لینوکس
+
+`jackivpn shell` opens the animated interactive terminal. For scripts use `jackivpn ctl help`. [راهنمای کامل فارسی](docs/linux-shell.fa.md) · [English command reference](docs/linux-shell.en.md).

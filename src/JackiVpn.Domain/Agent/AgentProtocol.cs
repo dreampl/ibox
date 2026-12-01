@@ -39,6 +39,11 @@ public static class AgentMethods
     public const string RemoveRule = "rules.remove";
     public const string GetDns = "dns.get";
     public const string SetDns = "dns.set";
+    public const string ListSubscriptions = "subscriptions.list";
+    public const string AddSubscription = "subscriptions.add";
+    public const string RefreshSubscription = "subscriptions.refresh";
+    public const string RemoveSubscription = "subscriptions.remove";
+    public const string ImportProfiles = "profiles.import";
     public const string SpeedTest = "speedtest.run";
 
     /// <summary>Ecosystem (IBAR): status with usage, traffic mode, Dual VPN and network in one answer.</summary>
@@ -56,9 +61,9 @@ public static class AgentMethods
     public const string NewsRead = "news.read";
 
     /// <summary>Methods that change something (need "allow changes").</summary>
-    public static readonly IReadOnlySet<string> Changing = new HashSet<string>(StringComparer.Ordinal) { Connect, Disconnect, SetMode, AddRule, RemoveRule, SetDns, SetTraffic, SetDualVpn, NewsRead };
+    public static readonly IReadOnlySet<string> Changing = new HashSet<string>(StringComparer.Ordinal) { AddSubscription, RefreshSubscription, RemoveSubscription, ImportProfiles, Connect, Disconnect, SetMode, AddRule, RemoveRule, SetDns, SetTraffic, SetDualVpn, NewsRead };
 
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Status, ListServers, Connect, Disconnect, SetMode, ListRules, AddRule, RemoveRule, GetDns, SetDns, SpeedTest, EcoStatus, SetTraffic, SetDualVpn, Watch, NotchYield, NewsRead };
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { ListSubscriptions, AddSubscription, RefreshSubscription, RemoveSubscription, ImportProfiles, Status, ListServers, Connect, Disconnect, SetMode, ListRules, AddRule, RemoveRule, GetDns, SetDns, SpeedTest, EcoStatus, SetTraffic, SetDualVpn, Watch, NotchYield, NewsRead };
 }
 
 public sealed record AgentRequest(int Id, string Method, JsonElement? Params = null);
