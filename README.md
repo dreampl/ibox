@@ -4,9 +4,11 @@ Windows · Android · Linux
 
 [فارسی](#فارسی) · [English](#english) · [Downloads / دانلود](https://github.com/dreampl/ibox/releases) · [Changes in 2.3.4](release-notes/2.3.4.md)
 
-IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.10** است.
+IBOX یک کلاینت مدیریت اتصال، اشتراک و مسیریابی با ورود اختیاری تلگرام است. نسخهٔ این کد **2.3.11** است.
 
-IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.10**.
+IBOX is a connection, subscription and routing client with optional Telegram sign-in. This source tree is version **2.3.11**.
+
+[تغییرات ۲.۳.۱۱ / Changes in 2.3.11](release-notes/2.3.11.md): ستاپ اندروید با خوش‌آمدگویی، انتخاب ورود سه‌ستونه، هالهٔ تمام‌صفحه و مورف آیکون‌ها؛ اصلاح دراور روشن و گزینه‌های کانفیگ با نگه‌داشتن کارت. APK معمولی و Enhanced برای بررسی محلی ساخته می‌شوند؛ انتشار عمومی پس از تأیید انجام می‌شود.
 
 [تغییرات ۲.۳.۱۰ / Changes in 2.3.10](release-notes/2.3.10.md): ردیف دوخطی و فشردهٔ کانفیگ‌ها در ویندوز و لینوکس، با فضای مستقل برای پینگ و اتصال. خروجی‌ها برای بررسی محلی هستند؛ Release عمومی منتشر نشده است.
 

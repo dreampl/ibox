@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using JackiVpn.Mobile.Controls;
 using JackiVpn.Mobile.ViewModels;
 using Microsoft.Maui.Controls.Shapes;
@@ -12,9 +12,9 @@ namespace JackiVpn.Mobile.Views;
 public sealed class ServerCell : ContentView
 {
     private readonly Border _card;
-    private readonly Label _name = new() { FontFamily = "OpenSansSemibold", FontSize = 15, LineBreakMode = LineBreakMode.TailTruncation };
+    private readonly Label _name = new() { FontFamily = "OpenSansSemibold", FontSize = 13, LineBreakMode = LineBreakMode.TailTruncation };
     private readonly Label _sub = new() { FontSize = 12, LineBreakMode = LineBreakMode.TailTruncation };
-    private readonly Label _flag = new() { FontSize = 22, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+    private readonly Label _flag = new() { FontSize = 18, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
     private readonly Border _flagBubble;
     private readonly SignalBars _bars = new();
     private readonly Icon _star = new() { Name = "star", Size = 20 };
@@ -22,13 +22,14 @@ public sealed class ServerCell : ContentView
     private bool _applyQueued;
     private readonly NexBadge _badge;
     private readonly Border _officialBadge;
-    private readonly Icon _more = new() { Name = "more", Size = 20, StrokeThickness = 3 };
-    private readonly Grid _moreHit;
+    private global::Android.Views.View? _nativeCard;
+    private global::Android.Views.GestureDetector? _holdDetector;
+    private long _holdUntil;
     private ServerItem? _item;
 
     public ServerCell(Func<ServerItem, Task> tapped, Func<ServerItem, Task> more, Func<ServerItem, Task> favorite)
     {
-        _flagBubble = new Border { WidthRequest = 40, HeightRequest = 40, StrokeShape = new RoundRectangle { CornerRadius = 20 }, StrokeThickness = 0, Content = _flag };
+        _flagBubble = new Border { WidthRequest = 32, HeightRequest = 32, StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, Content = _flag };
         _badge = new NexBadge { IsVisible = false };
         _officialBadge = new Border
         {
@@ -54,10 +55,9 @@ public sealed class ServerCell : ContentView
 
         var grid = new Grid
         {
-            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)],
+            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)],
             ColumnSpacing = 10,
         };
-        _moreHit = new Grid { WidthRequest = 44, HeightRequest = 44, Children = { _more } };
         grid.Add(_flagBubble, 0, 0);
 
         // Name and badge share the row in a grid (a horizontal stack gives the name unlimited width, so long
@@ -77,7 +77,6 @@ public sealed class ServerCell : ContentView
         }, 1, 0);
         grid.Add(new Grid { Children = { _bars, _testing } }, 2, 0);
         grid.Add(starHit, 3, 0);
-        grid.Add(_moreHit, 4, 0);
         _card = new Border
         {
             StrokeShape = new RoundRectangle { CornerRadius = 18 },
@@ -91,28 +90,61 @@ public sealed class ServerCell : ContentView
         var tap = new TapGestureRecognizer();
         tap.Tapped += async (_, _) =>
         {
-            if (_item is { } i)
+            if (_item is { } i && Environment.TickCount64 >= _holdUntil)
             {
                 _ = Motion.TapAsync(_card);
                 await tapped(i);
             }
         };
         _card.GestureRecognizers.Add(tap);
-        var moreTap = new TapGestureRecognizer();
-        moreTap.Tapped += async (_, _) =>
+        async void Held(object? sender, global::Android.Views.View.LongClickEventArgs e)
         {
-            if (_item is { } i)
+            e.Handled = true;
+            await OpenMore();
+        }
+        async Task OpenMore()
+        {
+            if (_holdUntil == long.MaxValue) { return; }
+            _holdUntil = long.MaxValue;
+            try { if (_item is { } item) { await more(item); } }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                _ = Motion.TapAsync(_more);
-                await more(i);
+                await Sheets.ShowAsync(new Label { Text = Security.SecretRedactor.Redact(ex.Message), TextColor = Rtl.Res("Text"), Margin = new Thickness(20) }, Localization.L.IsPersian ? "گزینه‌های سرور" : "Server options");
             }
-        };
-        _moreHit.GestureRecognizers.Add(moreTap);
+            finally { _holdUntil = Environment.TickCount64 + 400; }
+        }
+        void Touch(object? sender, global::Android.Views.View.TouchEventArgs e)
+        {
+            // MAUI's tap recognizer shares this event; keep its Handled value.
+            if (e.Event is { } motion) { _holdDetector?.OnTouchEvent(motion); }
+        }
+        void DetachHold()
+        {
+            if (_nativeCard is not null) { _nativeCard.LongClick -= Held; _nativeCard.Touch -= Touch; _nativeCard = null; }
+            CancelHold(); _holdDetector?.Dispose(); _holdDetector = null;
+        }
+        void AttachHold()
+        {
+            DetachHold();
+            _nativeCard = _card.Handler?.PlatformView as global::Android.Views.View;
+            if (_nativeCard is not null)
+            {
+                _holdDetector = new global::Android.Views.GestureDetector(_nativeCard.Context!, new HoldListener(() => _ = OpenMore()));
+                _nativeCard.LongClickable = true; _nativeCard.LongClick += Held; _nativeCard.Touch += Touch;
+            }
+        }
+        _card.HandlerChanged += (_, _) => AttachHold();
+        _card.HandlerChanging += (_, _) => DetachHold();
+        Loaded += (_, _) => AttachHold();
+        Unloaded += (_, _) => DetachHold();
+        SemanticProperties.SetHint(_card, Localization.L.IsPersian ? "برای گزینه‌های بیشتر نگه دارید" : "Touch and hold for more options");
         HeightRequest = 76;
     }
 
     protected override void OnBindingContextChanged()
     {
+        CancelHold();
         base.OnBindingContextChanged();
         if (_item is not null)
         {
@@ -125,6 +157,18 @@ public sealed class ServerCell : ContentView
             _item.PropertyChanged += OnItemChanged;
             Apply(animate: false);
         }
+    }
+
+    private void CancelHold()
+    {
+        if (_holdDetector is null) { return; }
+        using var cancel = global::Android.Views.MotionEvent.Obtain(0, 0, global::Android.Views.MotionEventActions.Cancel, 0, 0, 0);
+        if (cancel is not null) { _holdDetector.OnTouchEvent(cancel); }
+    }
+    private sealed class HoldListener(Action held) : global::Android.Views.GestureDetector.SimpleOnGestureListener
+    {
+        public override bool OnDown(global::Android.Views.MotionEvent? e) => true;
+        public override void OnLongPress(global::Android.Views.MotionEvent? e) => held();
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
@@ -163,7 +207,6 @@ public sealed class ServerCell : ContentView
         _flagBubble.BackgroundColor = selected ? Color.FromArgb("#E3E8F7") : Rtl.Res("Surface3");
         _star.Color = i.IsFavorite ? Rtl.Res("Teal") : selected ? Color.FromArgb("#4B5675") : Rtl.Res("Text3");
         _star.Fill = i.IsFavorite ? new SolidColorBrush(Rtl.Res("Teal")) : null;
-        _more.Color = selected ? Color.FromArgb("#4B5675") : Rtl.Res("Text3");
         if (animate && selected && !Motion.Reduced)
         {
             _ = Motion.StretchAsync(_card);

@@ -8,6 +8,20 @@ namespace JackiVpn.Mobile.Controls;
 /// </summary>
 public static class Motion
 {
+    public static bool Enhanced { get; private set; }
+    private static bool _userReduced;
+    public static string Profile => Enhanced ? "enhanced" : "lightweight";
+    public static string DefaultProfile =>
+#if IBOX_ENHANCED
+        "enhanced";
+#else
+        "lightweight";
+#endif
+    public static void Configure(Domain.Settings.UiSettings settings)
+    {
+        Enhanced = (settings.MobileVisualProfile ?? DefaultProfile) == "enhanced";
+        _userReduced = settings.ReduceMotion;
+    }
     /// <summary>A soft spring with a little overshoot (Easing.SpringOut is too bouncy for UI chrome).</summary>
     public static readonly Easing Spring = Easing.CubicOut;
 
@@ -19,6 +33,7 @@ public static class Motion
     {
         get
         {
+            if (_userReduced) { return true; }
             // Read on every animation call; the system setting is a JNI round trip, so keep it for 2 s.
             var now = Environment.TickCount64;
             if (now - _reducedAt < 2000)
@@ -53,7 +68,7 @@ public static class Motion
     public static Task EnterAsync(VisualElement element, uint delay = 0, double rise = 18)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (Reduced)
+        if (Reduced || !Enhanced)
         {
             element.Opacity = 1;
             element.TranslationY = 0;
@@ -139,9 +154,8 @@ public static class Motion
             return;
         }
 
-        element.Opacity = 1;
-        element.TranslationY = 0;
-        element.Scale = 1;
+        if (Enhanced) { _ = EnterAsync(element, rise: 8); }
+        else { element.Opacity = 1; element.TranslationY = 0; element.Scale = 1; }
     }
 
     // ------------------------------------------------------------------ attached: Press

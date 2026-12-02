@@ -22,7 +22,8 @@ param(
     [switch]$SkipTests,
     [string]$OutputRoot,
     [string]$AndroidSdkDirectory,
-    [ValidateSet("arm64-v8a", "armeabi-v7a", "x86_64")] [string[]]$AndroidAbis
+    [ValidateSet("arm64-v8a", "armeabi-v7a", "x86_64")] [string[]]$AndroidAbis,
+    [ValidateSet("Lightweight", "Enhanced")] [string]$AndroidVisualProfile = 'Lightweight'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -131,12 +132,13 @@ try {
                 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
             }
             Invoke-Dotnet publish src\JackiVpn.Mobile\JackiVpn.Mobile.csproj -f net10.0-android -c Release --nologo -o $apkOut `
-                "-p:AndroidSdkDirectory=$AndroidSdkDirectory" "-p:JackiAbiRid=$($target.Rid)" "-p:JackiSigningKeyStore=$keystore" "-p:JackiSigningPasswordFile=$passwordFile"
+                "-p:AndroidSdkDirectory=$AndroidSdkDirectory" "-p:JackiAbiRid=$($target.Rid)" "-p:IboxVisualProfile=$AndroidVisualProfile" "-p:JackiSigningKeyStore=$keystore" "-p:JackiSigningPasswordFile=$passwordFile"
 
             $apk = Join-Path $apkOut 'com.jacki.vpn-Signed.apk'
             & $java -jar $apksigner verify $apk
             if ($LASTEXITCODE -ne 0) { throw "The $($target.Abi) APK is not correctly signed." }
-            Copy-Item $apk (Join-Path $release "IBOX-$version-android-$($target.Abi).apk") -Force
+            $visualSuffix = if ($AndroidVisualProfile -eq 'Enhanced') { '-enhanced' } else { '' }
+            Copy-Item $apk (Join-Path $release "IBOX-$version-android-$($target.Abi)$visualSuffix.apk") -Force
         }
     }
 

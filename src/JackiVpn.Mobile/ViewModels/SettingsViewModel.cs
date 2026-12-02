@@ -41,6 +41,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private AppSettings S => _s.Settings.Current;
 
+    [RelayCommand]
+    private async Task ReplaySetupAsync() => await Shell.Current.Navigation.PushModalAsync(new Pages.OnboardingPage(_s), animated: false);
+
     public bool ShowApplyHint => !ConnectionStateRules.IsIdle(_s.Orchestrator.State);
 
     // ------------------------------------------------------------------ DNS search
@@ -108,6 +111,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     public string ThemeValue => S.Ui.Theme switch { Domain.Settings.AppTheme.Light=>L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.System=>L.Get("Set_ThemeSystem"),_=>L.Get("Set_ThemeDark") };
+    public string VisualProfileValue => L.Get(S.Ui.ReduceMotion ? "Visual_Reduced" : (S.Ui.MobileVisualProfile ?? Motion.DefaultProfile) == "enhanced" ? "Visual_Enhanced" : "Visual_Lightweight");
+    [RelayCommand]
+    private async Task ChooseVisualProfileAsync()
+    {
+        var current = S.Ui.ReduceMotion ? "reduced" : S.Ui.MobileVisualProfile ?? Motion.DefaultProfile;
+        var profile = await Sheets.PickAsync(L.Get("Visual_Title"),
+            [new(L.Get("Visual_Lightweight"),"lightweight",L.Get("Visual_LightHint"),"eco"),new(L.Get("Visual_Enhanced"),"enhanced",L.Get("Visual_RichHint"),"sparkle"),new(L.Get("Visual_Reduced"),"reduced",null,"sun")],current);
+        _s.Settings.Update(s => s with { Ui = s.Ui with { MobileVisualProfile = profile == "enhanced" ? "enhanced" : "lightweight", ReduceMotion = profile == "reduced" } });
+        Motion.Configure(S.Ui);
+    }
     [RelayCommand]
     private async Task ChooseThemeAsync()
     {

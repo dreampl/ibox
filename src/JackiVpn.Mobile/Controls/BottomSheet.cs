@@ -11,7 +11,7 @@ public sealed class BottomSheetHost : Grid
 {
     private readonly BoxView _backdrop = new() { Color = Colors.Black, Opacity = 0 };
     private readonly Border _sheet;
-    private readonly Label _title = new() { FontFamily = "OpenSansSemibold", FontSize = 17, Margin = new Thickness(22, 4, 22, 6) };
+    private readonly Label _title = new() { FontFamily = "OpenSansSemibold", FontSize = 17, MaxLines = 2, LineBreakMode = LineBreakMode.TailTruncation, Margin = new Thickness(22, 4, 22, 6) };
     private readonly ContentView _body = new();
     private readonly VerticalStackLayout _header;
     private TaskCompletionSource<bool>? _closed;
@@ -28,10 +28,16 @@ public sealed class BottomSheetHost : Grid
             HeightRequest = 5,
             StrokeShape = new RoundRectangle { CornerRadius = 3 },
             StrokeThickness = 0,
-            BackgroundColor = Colors.White.WithAlpha(0.22f),
+            BackgroundColor = Rtl.Res("Divider"),
             HorizontalOptions = LayoutOptions.Center,
             Margin = new Thickness(0, 10, 0, 8),
         };
+        handle.SetDynamicResource(VisualElement.BackgroundColorProperty, "Divider");
+        handle.SetDynamicResource(VisualElement.BackgroundProperty, "DividerBrush");
+        _title.SetDynamicResource(Label.TextColorProperty, "Text");
+        _header = new VerticalStackLayout { BackgroundColor = Colors.Transparent, Children = { handle, _title } };
+        var layout = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+        layout.Add(_header, 0, 0); layout.Add(_body, 0, 1);
         _sheet = new Border
         {
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(30, 30, 0, 0) },
@@ -40,8 +46,10 @@ public sealed class BottomSheetHost : Grid
             BackgroundColor = Rtl.Res("Surface"),
             VerticalOptions = LayoutOptions.End,
             Padding = new Thickness(0, 0, 0, 24),
-            Content = new VerticalStackLayout { Children = { (_header = new VerticalStackLayout { BackgroundColor = Colors.Transparent, Children = { handle, _title } }), _body } },
+            Content = layout,
         };
+        _sheet.SetDynamicResource(VisualElement.BackgroundProperty, "SurfaceBrush");
+        _sheet.SetDynamicResource(VisualElement.BackgroundColorProperty, "Surface");
 
         var tapOut = new TapGestureRecognizer();
         tapOut.Tapped += (_, _) => _ = HideAsync();
@@ -53,6 +61,7 @@ public sealed class BottomSheetHost : Grid
 
         Children.Add(_backdrop);
         Children.Add(_sheet);
+        SizeChanged += (_, _) => { if (IsOpen) { SizeSheet(); } };
     }
 
     public static BottomSheetHost? Current { get; set; }
@@ -67,9 +76,14 @@ public sealed class BottomSheetHost : Grid
             await HideAsync();
         }
 
-        _closed = new TaskCompletionSource<bool>();
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _closed = closed;
         _generation++;
         _title.Text = title;
+        _sheet.Background = new SolidColorBrush(Rtl.Res("Surface"));
+        _sheet.SetDynamicResource(VisualElement.BackgroundProperty, "SurfaceBrush");
+        _title.TextColor = Rtl.Res("Text");
+        _title.SetDynamicResource(Label.TextColorProperty, "Text");
         _title.IsVisible = !string.IsNullOrEmpty(title);
         _body.Content = content;
         _sheet.MaximumHeightRequest = Math.Max(300, Height * 0.86);
@@ -77,9 +91,24 @@ public sealed class BottomSheetHost : Grid
         InputTransparent = false;
         _sheet.TranslationY = Math.Max(Height, 600);
         _sheet.Opacity = 1;
+        await Task.Yield();
+        if (closed.Task.IsCompleted) { return; }
+        SizeSheet();
         _ = _backdrop.FadeToAsync(0.55, Motion.Ms(260), Easing.CubicOut);
         await _sheet.TranslateToAsync(0, 0, Motion.Ms(160), Motion.Spring);
-        await _closed.Task;
+        await closed.Task;
+    }
+
+    private void SizeSheet()
+    {
+        if (_body.Content is not { } content) { return; }
+        var viewport = Parent as VisualElement;
+        _sheet.MaximumHeightRequest = Math.Max(280, (viewport?.Height > 0 ? viewport.Height : Height) * 0.86);
+        var width = Math.Max(1, viewport?.Width > 0 ? viewport.Width : Width);
+        var headerHeight = ((IView)_header).Measure(width, _sheet.MaximumHeightRequest).Height;
+        var measured = content is ScrollView { Content: { } inner } ? inner : content;
+        var bodyHeight = ((IView)measured).Measure(width, double.PositiveInfinity).Height;
+        _sheet.HeightRequest = Math.Clamp(headerHeight + Math.Max(120, bodyHeight) + 24, 200, _sheet.MaximumHeightRequest);
     }
 
     public async Task HideAsync()
@@ -148,22 +177,23 @@ public static class Sheets
         }
 
         // The choice is returned the moment it is tapped; the sheet closes while the caller already acts on it.
-        var chosen = new TaskCompletionSource<T>();
+        var chosen = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var list = new VerticalStackLayout { Spacing = 2, Padding = new Thickness(12, 4) };
         var checks = new List<Icon>();
         foreach (var option in options)
         {
             var selected = EqualityComparer<T>.Default.Equals(option.Value, current);
             var check = new Icon { Name = "check", Size = 20, Color = Rtl.Res("Primary2"), Opacity = selected ? 1 : 0, Scale = selected ? 1 : 0.4 };
+            check.SetDynamicResource(Icon.ColorProperty, "Primary2");
             checks.Add(check);
             var texts = new VerticalStackLayout
             {
                 VerticalOptions = LayoutOptions.Center,
-                Children = { new Label { Text = option.Label, FontFamily = "OpenSansSemibold", FontSize = 15 } },
+                Children = { new Label { Text = option.Label, FontFamily = "OpenSansSemibold", FontSize = 15 }.Also(v => v.SetDynamicResource(Label.TextColorProperty,"Text")) },
             };
             if (option.Subtitle is { Length: > 0 } sub)
             {
-                texts.Children.Add(new Label { Text = sub, FontSize = 12, TextColor = Rtl.Res("Text3"), LineBreakMode = LineBreakMode.WordWrap });
+                texts.Children.Add(new Label { Text = sub, FontSize = 12, LineBreakMode = LineBreakMode.WordWrap }.Also(v => v.SetDynamicResource(Label.TextColorProperty,"Text3")));
             }
 
             var row = new Grid
@@ -174,7 +204,7 @@ public static class Sheets
             };
             if (option.Icon is { } icon)
             {
-                row.Add(new Icon { Name = icon, Size = 20, Color = Rtl.Res("Text2") }, 0, 0);
+                row.Add(new Icon { Name = icon, Size = 20 }.Also(v => v.SetDynamicResource(Icon.ColorProperty,"Text2")), 0, 0);
             }
 
             row.Add(texts, 1, 0);
@@ -183,9 +213,10 @@ public static class Sheets
             {
                 StrokeShape = new RoundRectangle { CornerRadius = 16 },
                 StrokeThickness = 0,
-                BackgroundColor = selected ? Colors.White.WithAlpha(0.05f) : Colors.Transparent,
+                BackgroundColor = selected ? Rtl.Res("Surface2") : Colors.Transparent,
                 Content = row,
             };
+            if (selected) { rowBorder.SetDynamicResource(VisualElement.BackgroundProperty, "Surface2Brush"); }
             var tap = new TapGestureRecognizer();
             tap.Tapped += (_, _) =>
             {
@@ -218,14 +249,13 @@ public static class Sheets
             return null;
         }
 
-        var chosen = new TaskCompletionSource<string?>();
+        var chosen = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var list = new VerticalStackLayout { Spacing = 2, Padding = new Thickness(12, 4) };
         foreach (var a in actions)
         {
-            var color = a.Danger ? Rtl.Res("Danger") : Rtl.Res("Text");
             var row = new Grid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)], ColumnSpacing = 14, Padding = new Thickness(14, 14) };
-            row.Add(new Icon { Name = a.Icon, Size = 21, Color = a.Danger ? color : Rtl.Res("Text2") }, 0, 0);
-            row.Add(new Label { Text = a.Label, FontSize = 15, FontFamily = "OpenSansSemibold", TextColor = color, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            row.Add(new Icon { Name = a.Icon, Size = 21 }.Also(v => v.SetDynamicResource(Icon.ColorProperty,a.Danger ? "Danger" : "Text2")), 0, 0);
+            row.Add(new Label { Text = a.Label, FontSize = 15, FontFamily = "OpenSansSemibold", VerticalOptions = LayoutOptions.Center }.Also(v => v.SetDynamicResource(Label.TextColorProperty,a.Danger ? "Danger" : "Text")), 1, 0);
             var border = new Border { StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, Content = row };
             var tap = new TapGestureRecognizer();
             var key = a.Key;
@@ -241,7 +271,7 @@ public static class Sheets
             list.Children.Add(border);
         }
 
-        var shown = host.ShowAsync(list, title);
+        var shown = host.ShowAsync(new ScrollView { Content = list }, title);
         _ = shown.ContinueWith(_ => chosen.TrySetResult(null), TaskScheduler.Default);
         return await chosen.Task;
     }

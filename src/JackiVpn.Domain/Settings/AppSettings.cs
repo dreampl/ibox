@@ -423,6 +423,8 @@ public sealed record UiSettings
     /// <summary>Force reduced motion regardless of the Windows setting.</summary>
     public bool ReduceMotion { get; init; }
 
+    public string? MobileVisualProfile { get; init; }
+
     /// <summary>"auto" (follow the device), "en" or "fa" (Persian, right-to-left).</summary>
     public string Language { get; init; } = "auto";
 

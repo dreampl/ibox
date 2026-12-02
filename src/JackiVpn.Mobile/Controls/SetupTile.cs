@@ -13,10 +13,10 @@ internal sealed class SetupTile : Grid
         Native.BorderColor=Rtl.Res("Primary2");Native.BorderWidth=selected?2:0;
         SemanticProperties.SetDescription(Native,(Native.Text??"")+(selected?" · selected":""));
     }
-    public SetupTile(Button button, string label, bool reduced)
+    public SetupTile(Button button, string label, bool reduced, SetupSymbol? visualSymbol = null)
     {
         Native=button; HeightRequest=100; MinimumHeightRequest=72;
-        var symbol=SetupSymbols.ForLabel(label);
+        var symbol=visualSymbol ?? SetupSymbols.ForLabel(label);
         Glyph=new SetupGlyph { WidthRequest=30,HeightRequest=30,Reduced=reduced,HorizontalOptions=LayoutOptions.Center };
         var words=new Label { Text=SetupSymbols.CompactLabel(label),TextColor=Rtl.Res("Text"),FontSize=12,HorizontalTextAlignment=TextAlignment.Center,MaxLines=3,LineBreakMode=LineBreakMode.WordWrap };
         button.Text=label; button.TextColor=Colors.Transparent; button.BackgroundColor=Rtl.Res("Surface2"); button.CornerRadius=18;
@@ -25,11 +25,12 @@ internal sealed class SetupTile : Grid
         if (label is "Sign in with Telegram" or "ورود با تلگرام")
         {
             button.Background = new SolidColorBrush(Color.FromArgb(Rtl.Res("Text").Red < 0.5f ? "#D8EBFF" : "#204164")); words.TextColor = Rtl.Res("Text");
-            words.Text += L.IsPersian ? "\nپیشنهادی" : "\nRecommended";
+            words.Text = L.IsPersian ? "ورود با تلگرام\nپیشنهادی" : "Telegram\nSuggested";
         }
         SemanticProperties.SetDescription(button,label);
         Add(button);
-        Add(new VerticalStackLayout { Spacing=8,Padding=10,VerticalOptions=LayoutOptions.Center,InputTransparent=true,CascadeInputTransparent=true,Children={Glyph,words} });
+        var content = new VerticalStackLayout { Spacing=8,Padding=10,VerticalOptions=LayoutOptions.Center,InputTransparent=true,CascadeInputTransparent=true,Children={Glyph,words} };
+        Add(content);
         Loaded += (_,_) => Glyph.Morph(symbol);
         button.Pressed += (_,_) => Glyph.Morph(symbol);
         button.Focused += (_,_) => Glyph.Morph(symbol);
@@ -38,7 +39,9 @@ internal sealed class SetupTile : Grid
         {
             if(Width<=0) { return; }
             if(Math.Abs(HeightRequest-Width)>0.5) { HeightRequest=Width; }
-            words.FontSize=Width<100?11:13; Glyph.WidthRequest=Glyph.HeightRequest=Width<100?24:32;
+            var compact = Width < 112;
+            content.Padding=compact?6:10; content.Spacing=compact?4:8;
+            words.FontSize=compact?10.5:13; Glyph.WidthRequest=Glyph.HeightRequest=compact?22:32;
         };
     }
 }

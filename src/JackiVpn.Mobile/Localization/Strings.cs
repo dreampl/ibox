@@ -6,6 +6,14 @@ internal static class Strings
     public static readonly Dictionary<string, (string En, string Fa)> Table = new(StringComparer.Ordinal)
     {
         // Common
+        ["Setup_Replay"] = ("Quick setup", "راه‌اندازی سریع"),
+        ["Visual_Title"] = ("Motion & effects", "حرکت و جلوه‌ها"),
+        ["Visual_Hint"] = ("Choose lighter rendering or richer motion. Respects system animation settings.", "نمایش سبک‌تر یا حرکت بیشتر؛ مطابق تنظیمات حرکت گوشی."),
+        ["Visual_Lightweight"] = ("Lightweight", "سبک"),
+        ["Visual_Enhanced"] = ("Enhanced", "پرجلوه"),
+        ["Visual_Reduced"] = ("Minimal motion", "کمترین حرکت"),
+        ["Visual_LightHint"] = ("Short transitions and a subtle setup glow.", "انتقال کوتاه و هالهٔ ملایم در ستاپ."),
+        ["Visual_RichHint"] = ("Richer glow, icon morphs and page transitions for capable phones.", "هاله، مورف آیکون و حرکت بیشتر برای گوشی‌های قوی."),
         ["Ok"] = ("OK", "باشه"),
         ["Cancel"] = ("Cancel", "انصراف"),
         ["Badge_Official"] = ("Official", "رسمی"),

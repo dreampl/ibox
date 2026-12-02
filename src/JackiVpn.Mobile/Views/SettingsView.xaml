@@ -19,6 +19,7 @@
                 <controls:SettingRow Icon="shield" Tint="{DynamicResource Teal}" Title="{loc:T Guard_Title}" Subtitle="{Binding ClaudeProtectionStatus}" Value="{Binding ClaudeProtectionValue}" Command="{Binding ToggleClaudeProtectionCommand}" />
                 <controls:SettingRow Icon="sun" Tint="{DynamicResource Primary2}" Title="{loc:T Set_Theme}" Value="{Binding ThemeValue}" Command="{Binding ChooseThemeCommand}" />
                 <controls:SettingRow Icon="language" Tint="{DynamicResource Primary2}" Title="{loc:T Set_Language}" Value="{Binding LanguageValue}" Command="{Binding ChooseLanguageCommand}" />
+                <controls:SettingRow Icon="sparkle" Tint="{DynamicResource Primary2}" Title="{loc:T Visual_Title}" Subtitle="{loc:T Visual_Hint}" Value="{Binding VisualProfileValue}" Command="{Binding ChooseVisualProfileCommand}" />
                 <controls:SettingRow Icon="shield" Tint="{DynamicResource Teal}" Title="{loc:T Set_ConnectionType}" Value="{Binding ConnectionTypeValue}" Command="{Binding ChooseConnectionTypeCommand}" />
                 <controls:SettingRow Icon="apps" Tint="#F59E0B" Title="{loc:T Set_AppsUsingVpn}" Subtitle="{Binding SelectedAppsText}" Value="{Binding SplitModeValue}" Command="{Binding ChooseSplitModeCommand}" IsVisible="{Binding IsVpn}" />
                 <controls:SettingRow Icon="bolt" Tint="{DynamicResource Warn}" Title="{loc:T Set_Smart}" Subtitle="{loc:T Set_SmartHint}">
@@ -116,6 +117,7 @@
             </controls:SettingGroup>
 
             <controls:SettingGroup Header="{loc:T Set_About}">
+                <controls:SettingRow Icon="sparkle" Tint="{DynamicResource Primary2}" Title="{loc:T Setup_Replay}" Command="{Binding ReplaySetupCommand}" />
                 <controls:SettingRow Icon="file" Tint="{DynamicResource Text2}" Title="{loc:T Set_ShareLog}" Subtitle="{loc:T Set_ShareLogHint}" Command="{Binding ShareLogsCommand}" />
                 <controls:SettingRow Icon="info" Tint="{DynamicResource Text2}" Title="{loc:T Set_Licenses}" Command="{Binding LicensesCommand}" />
                 <Label Text="Powered by JACKI" FontSize="12" TextColor="{DynamicResource Text3}" HorizontalOptions="Center" Margin="0,10,0,4" />

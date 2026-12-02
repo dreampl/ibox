@@ -6,6 +6,7 @@
     <RootNamespace>JackiVpn.Mobile</RootNamespace>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
+    <DefineConstants Condition="'$(IboxVisualProfile)' == 'Enhanced'">$(DefineConstants);IBOX_ENHANCED</DefineConstants>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
     <ApplicationTitle>IBOX</ApplicationTitle>

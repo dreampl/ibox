@@ -19,6 +19,14 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1
 
 خروجی در `artifacts\release\<نسخه>\` است: MSI، سه APK و `SHA256SUMS.txt`.
 
+برای ساخت جداگانهٔ نسخهٔ گرافیکی اندروید، پارامتر `-AndroidVisualProfile Enhanced` را به `scripts/package.ps1` اضافه کنید. مقدار پیش‌فرض `Lightweight` است. مثال برای گوشی‌های ARM64:
+
+```powershell
+./scripts/package.ps1 -SkipWindows -AndroidAbis arm64-v8a -AndroidVisualProfile Enhanced
+```
+
+نام خروجی گرافیکی به `-enhanced.apk` ختم می‌شود. هر دو APK شناسهٔ برنامه، شمارهٔ نسخه و کلید امضای یکسان دارند و جایگزین یکدیگر نصب می‌شوند. داده‌ها و انتخاب صریح کاربر برای جلوه‌ها حفظ می‌شوند؛ تفاوت APKها فقط پیش‌فرض جلوه‌هاست. کاربر از تنظیمات «حرکت و جلوه‌ها» می‌تواند نسخهٔ سبک، Enhanced یا کاهش حرکت را انتخاب کند. تنظیم کاهش حرکت سیستم نیز رعایت می‌شود. هنگام تست هر دو پیش‌فرض، از دادهٔ تازه یا گزینهٔ صریح تنظیمات استفاده کنید.
+
 نسخهٔ لینوکس (بستهٔ `.deb` برای اوبونتو و `.tar.gz`) جداگانه ساخته می‌شود:
 
 ```

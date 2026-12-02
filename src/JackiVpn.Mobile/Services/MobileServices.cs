@@ -334,16 +334,17 @@ public sealed class MobileServices : IAsyncDisposable
     public ConnectionOrchestrator Orchestrator { get; }
     public CancellationToken Lifetime => _lifetime.Token;
 
-    private int _initialized;
+    private readonly object _initializeGate = new();
+    private Task? _initializeTask;
 
     /// <summary>Loads settings and history; safe to call more than once.</summary>
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (Interlocked.Exchange(ref _initialized, 1) == 1)
-        {
-            return;
-        }
+        lock (_initializeGate) { return _initializeTask ??= InitializeCoreAsync(); }
+    }
 
+    private async Task InitializeCoreAsync()
+    {
         await Settings.LoadAsync(Lifetime).ConfigureAwait(false);
         await CopySeedRuleSetsAsync().ConfigureAwait(false);
         if (Settings.Current.Routing is { Rules.Count: 0, Preset: Domain.Routing.RoutingPreset.Rule or Domain.Routing.RoutingPreset.IranFriendly } routing)

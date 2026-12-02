@@ -93,6 +93,9 @@ public sealed class MainPage : ContentPage
         {
             var app = Resolve<Services.MobileServices>();
             await app.InitializeAsync();
+            Motion.Configure(app.Settings.Current.Ui);
+            Services.Appearance.Apply(app.Settings.Current.Ui.Theme);
+            L.Instance.Apply(app.Settings.Current.Ui.Language);
             if (!app.Settings.Current.Ui.OnboardingDone)
             {
                 await Navigation.PushModalAsync(new OnboardingPage(app), animated: false);
@@ -219,12 +222,12 @@ public sealed class MainPage : ContentPage
                 previous.IsVisible = false;
                 _host.Children.Remove(previous);
             }
-            view.TranslationX = 0;
+            view.TranslationX = Motion.Enhanced && !Motion.Reduced && previous is not null ? 12 : 0;
             view.Scale = 1;
             view.Opacity = Motion.Reduced || previous is null ? 1 : 0;
             if (view.Opacity == 0)
             {
-                await view.FadeToAsync(1, 100, Easing.CubicOut);
+                await Task.WhenAll(view.FadeToAsync(1, Motion.Enhanced ? 220u : 100u, Easing.CubicOut),view.TranslateToAsync(0,0,Motion.Enhanced ? 260u : 100u,Easing.CubicOut));
             }
         }
         finally

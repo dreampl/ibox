@@ -13,7 +13,7 @@ internal sealed class SetupGlyph : GraphicsView, IDrawable
         this.AbortAnimation("symbol");
         for(var i=0;i<_from.Length;i++) { _from[i]=(_from[i].X+(_to[i].X-_from[i].X)*_progress,_from[i].Y+(_to[i].Y-_from[i].Y)*_progress); }
         _to=SetupSymbols.Points(symbol); _progress=Reduced?1:0;
-        if(!Reduced) { new Animation(p=> { _progress=p; Invalidate(); },0,1,Easing.CubicInOut).Commit(this,"symbol",33,580); } Invalidate();
+        if(!Reduced) { new Animation(p=> { _progress=p; Invalidate(); },0,1,Easing.CubicInOut).Commit(this,"symbol",Motion.Enhanced?16u:33u,Motion.Enhanced?680u:480u); } Invalidate();
     }
     public void Draw(ICanvas canvas,RectF dirtyRect)
     {
