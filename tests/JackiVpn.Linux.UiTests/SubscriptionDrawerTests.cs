@@ -92,6 +92,23 @@ public sealed class SubscriptionDrawerTests
             try
             {
                 rendered.Show(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); rendered.UpdateLayout();
+                var longName = "🇳🇱 NL · Relay VIP · JACKI INTERNATIONAL " + new string('W', 160) + " کانفیگ با نام بسیار طولانی";
+                var stressProfile = alphaProfile with { Name = longName, User = alphaProfile.User with { CustomName = longName, IsFavorite = true } };
+                foreach (var width in new[] { 340, 400, 480, 640 })
+                {
+                    var compactRow = rendered.Servers.ServerRow(stressProfile, nex: true, isDefault: true, active: true, official: true);
+                    compactRow.Measure(new Size(width, double.PositiveInfinity));
+                    compactRow.Arrange(new Rect(0, 0, width, compactRow.DesiredSize.Height));
+                    Assert.True(compactRow.Bounds.Height <= 60);
+                    foreach (var part in compactRow.GetLogicalDescendants().OfType<Control>().Where(c => c.Name is "ServerLatency" or "ServerConnect" or "ServerName" or "ServerDetails"))
+                    {
+                        var point = part.TranslatePoint(default, compactRow); Assert.NotNull(point);
+                        Assert.True(point.Value.X >= 0 && point.Value.X + part.Bounds.Width <= width + 0.5, part.Name);
+                    }
+                    var fullName = compactRow.GetLogicalDescendants().OfType<TextBlock>().Single(c => c.Name == "ServerName");
+                    Assert.Equal(longName, ToolTip.GetTip(fullName));
+                }
+                await rendered.Services.ProfileService.RenameAsync(alphaProfile.Id, longName, CancellationToken.None);
                 var snapshot=Path.Combine(AppContext.BaseDirectory,"visuals");Directory.CreateDirectory(snapshot);
                 void Capture(string file) { rendered.UpdateLayout();using var frame=rendered.CaptureRenderedFrame();Assert.NotNull(frame);frame.Save(Path.Combine(snapshot,file),new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); }
                 Capture("linux-home.png");

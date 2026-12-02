@@ -1,0 +1,10 @@
+IBOX 2.3.10
+
+- 🗂️ Windows and Linux server cards now use compact, two-line rows.
+- 🔤 Names use font size 12, ellipsis when needed and a tooltip containing the full name.
+- 📡 Latency has reserved space on the second line, with protocol details in font size 10 beside it.
+- 🏷️ Official, Fast, Active, Default and New indicators use compact symbols with descriptive tooltips.
+- 🔘 Smaller flags and connection controls leave more room for names. Connection actions retain independent width.
+- ☀️ Linux light-theme latency colors have stronger contrast.
+
+Long names no longer push latency or connection controls outside the card. This local review build increments the version from 2.3.9 so Windows can use its normal upgrade path. Public release remains subject to the project owner's approval. Packages for this change target Windows and Linux; Android APKs were not rebuilt in this pass.

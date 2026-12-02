@@ -169,61 +169,41 @@
                                 </ContextMenu>
                             </Grid.ContextMenu>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="34" />
+                                <ColumnDefinition Width="26" />
+                                <ColumnDefinition Width="36" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="0" />
-                                <ColumnDefinition Width="0" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-
-                            <Button x:Name="Star" Style="{StaticResource Button.Icon}" Content="&#xE734;" ToolTip="Favorite"
+                            <Button x:Name="Star" Style="{StaticResource Button.Icon}" Content="&#xE734;" ToolTip="Favorite" Width="24" Height="28" Padding="0"
                                     Command="{Binding Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
-
-                            <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,8,0" ClipToBounds="True">
-                            <!-- Round flag: the exit seen through this server, else the country its name points at. -->
-                            <v:FlagView DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,14,0" CountryCode="{Binding FlagCode}" ToolTip="{Binding FlagTip}" />
-                            <StackPanel VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="190" />
-                                    <Border Style="{StaticResource NexBadge}" Visibility="{Binding IsNex, Converter={StaticResource Bool2Vis}}"><TextBlock Text="Nex" FontSize="11" FontWeight="SemiBold" Foreground="#F2F2FF" /></Border>
-                                    <Border Background="{DynamicResource B.AccentGradient}" CornerRadius="8" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
-                                            Visibility="{Binding IsOfficial, Converter={StaticResource Bool2Vis}}" ToolTip="Official Jacki server (verified official subscription)">
-                                        <TextBlock Text="✓ Official" FontSize="11" FontWeight="SemiBold" Foreground="White" />
-                                    </Border>
-                                    <Border Background="{DynamicResource B.SuccessSoft}" CornerRadius="8" Padding="7,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                            Visibility="{Binding IsFast, Converter={StaticResource Bool2Vis}}" ToolTip="Measured fast in the last test">
-                                        <TextBlock Text="⚡ Fast" FontSize="11" Foreground="{DynamicResource B.Success}" />
-                                    </Border>
-                                    <Border x:Name="ActiveBadge" Background="{DynamicResource B.SuccessSoft}" CornerRadius="8" Padding="7,1" Margin="8,0,0,0" Visibility="Collapsed">
-                                        <TextBlock Text="Active" FontSize="11" Foreground="{DynamicResource B.Success}" />
-                                    </Border>
-                                    <Border x:Name="DefaultBadge" Background="{DynamicResource B.AccentSoft}" CornerRadius="8" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed">
-                                        <TextBlock Text="Default" FontSize="11" Foreground="{DynamicResource B.Accent}" />
-                                    </Border>
-                                    <Border x:Name="NewBadge" Background="{DynamicResource B.AccentSoft}" CornerRadius="8" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed">
-                                        <TextBlock Text="New" FontSize="11" Foreground="{DynamicResource B.Accent}" />
-                                    </Border>
-                                    <Border x:Name="RemovedBadge" Background="{DynamicResource B.DangerSoft}" CornerRadius="8" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed">
-                                        <TextBlock Text="Removed by provider" FontSize="11" Foreground="{DynamicResource B.Danger}" />
-                                    </Border>
+                            <v:FlagView Grid.Column="1" Width="28" Height="28" Margin="0,0,8,0" CountryCode="{Binding FlagCode}" ToolTip="{Binding FlagTip}" VerticalAlignment="Center" />
+                            <Grid Grid.Column="2" Margin="0,0,8,0" VerticalAlignment="Center" MinWidth="0">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Name}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Nex" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource B.TextSecondary}" Margin="3,0" Visibility="{Binding IsNex, Converter={StaticResource Bool2Vis}}" ToolTip="Nex subscription" />
+                                    <TextBlock Text="✓" FontSize="11" Foreground="{DynamicResource B.Accent}" Margin="3,0" Visibility="{Binding IsOfficial, Converter={StaticResource Bool2Vis}}" ToolTip="Official subscription" />
+                                    <TextBlock Text="⚡" FontSize="11" Foreground="{DynamicResource B.Success}" Margin="3,0" Visibility="{Binding IsFast, Converter={StaticResource Bool2Vis}}" ToolTip="Measured fast in the last test" />
+                                    <TextBlock x:Name="ActiveBadge" Text="●" FontSize="10" Foreground="{DynamicResource B.Success}" Margin="3,0" Visibility="Collapsed" ToolTip="Active server" />
+                                    <TextBlock x:Name="DefaultBadge" Text="◆" FontSize="10" Foreground="{DynamicResource B.Accent}" Margin="3,0" Visibility="Collapsed" ToolTip="Default server" />
+                                    <TextBlock x:Name="NewBadge" Text="+" FontSize="11" Foreground="{DynamicResource B.Accent}" Margin="3,0" Visibility="Collapsed" ToolTip="New server" />
+                                    <TextBlock x:Name="RemovedBadge" Text="×" FontSize="12" Foreground="{DynamicResource B.Danger}" Margin="3,0" Visibility="Collapsed" ToolTip="Removed by provider" />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,3,0,0">
-                                    <Run Text="{Binding Latency, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Details, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
-                            </DockPanel>
-
-                            <Border x:Name="LatencyPill" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="11" Padding="9,3"
-                                    Background="{DynamicResource B.HoverOverlay}">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse Width="7" Height="7" Fill="{Binding Label, Converter={StaticResource HealthBrush}}" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="LatencyText" Text="{Binding Latency}" FontFamily="{StaticResource MonoFont}" FontSize="12" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock Grid.Column="3" Text="{Binding ScoreText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                                <k:OrbView x:Name="Testing" State="Searching" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Testing…" />
-                                <Button Style="{StaticResource Button.Primary}" Content="Connect" Command="{Binding Tag.ConnectCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="14,6" />
+                                <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,3,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="76" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Border x:Name="LatencyPill" CornerRadius="5" Padding="4,1" Margin="0,0,6,0" Background="{DynamicResource B.HoverOverlay}" ToolTip="{Binding Tooltip}">
+                                        <DockPanel>
+                                            <Ellipse DockPanel.Dock="Left" Width="4" Height="4" Fill="{Binding Label, Converter={StaticResource HealthBrush}}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="LatencyText" Text="{Binding Latency}" FontFamily="{StaticResource MonoFont}" FontSize="10" VerticalAlignment="Center" TextAlignment="Right" />
+                                        </DockPanel>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource B.TextSecondary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center" ToolTip="{Binding Details}" />
+                                </Grid>
+                            </Grid>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                <k:OrbView x:Name="Testing" State="Searching" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0" Visibility="Collapsed" ToolTip="Testing…" />
+                                <Button Style="{StaticResource Button.Primary}" Content="Connect" FontSize="11" MinHeight="30" Command="{Binding Tag.ConnectCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="8,4" />
                             </StackPanel>
                         </Grid>
                         <DataTemplate.Triggers>
