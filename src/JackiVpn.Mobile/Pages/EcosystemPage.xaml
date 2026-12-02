@@ -11,9 +11,9 @@
         <VerticalStackLayout Padding="20,8,20,28" Spacing="0">
             <!-- Radar -->
             <Grid HeightRequest="220" Margin="0,4,0,0">
-                <Ellipse x:Name="Ring1" Stroke="{StaticResource Accent}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
-                <Ellipse x:Name="Ring2" Stroke="{StaticResource Accent2}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
-                <Ellipse x:Name="Ring3" Stroke="{StaticResource Accent}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Ellipse x:Name="Ring1" Stroke="{DynamicResource Accent}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Ellipse x:Name="Ring2" Stroke="{DynamicResource Accent2}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Ellipse x:Name="Ring3" Stroke="{DynamicResource Accent}" StrokeThickness="2" WidthRequest="200" HeightRequest="200" Opacity="0" HorizontalOptions="Center" VerticalOptions="Center" />
                 <Ellipse Stroke="#22FFFFFF" StrokeThickness="1" WidthRequest="200" HeightRequest="200" HorizontalOptions="Center" VerticalOptions="Center" />
                 <Ellipse Stroke="#16FFFFFF" StrokeThickness="1" WidthRequest="140" HeightRequest="140" HorizontalOptions="Center" VerticalOptions="Center" />
                 <Path x:Name="Sweep" WidthRequest="200" HeightRequest="200" Aspect="None" HorizontalOptions="Center" VerticalOptions="Center" Opacity="0"
@@ -25,8 +25,8 @@
                         </LinearGradientBrush>
                     </Path.Fill>
                 </Path>
-                <Border x:Name="Core" WidthRequest="84" HeightRequest="84" StrokeShape="RoundRectangle 42" StrokeThickness="1" Stroke="{StaticResource GlassRim}"
-                        Background="{StaticResource AccentGradient}" HorizontalOptions="Center" VerticalOptions="Center">
+                <Border x:Name="Core" WidthRequest="84" HeightRequest="84" StrokeShape="RoundRectangle 42" StrokeThickness="1" Stroke="{DynamicResource GlassRim}"
+                        Background="{DynamicResource AccentGradient}" HorizontalOptions="Center" VerticalOptions="Center">
                     <Label Text="⇄" FontSize="34" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnScanTapped" />
@@ -43,20 +43,20 @@
                         <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,10">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                    <Setter Property="Stroke" Value="{StaticResource GlassRimAccent}" />
+                                    <Setter Property="Stroke" Value="{DynamicResource GlassRimAccent}" />
                                     <Setter Property="StrokeThickness" Value="2" />
-                                    <Setter Property="Background" Value="{StaticResource GlassFillStrong}" />
+                                    <Setter Property="Background" Value="{DynamicResource GlassFillStrong}" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 14" StrokeThickness="0" Background="{StaticResource GlassFillStrong}">
+                                <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 14" StrokeThickness="0" Background="{DynamicResource GlassFillStrong}">
                                     <Label Text="{Binding Glyph}" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
                                 </Border>
                                 <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
                                     <Label Text="{Binding Name}" Style="{StaticResource Value}" LineBreakMode="TailTruncation" />
                                     <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
                                 </VerticalStackLayout>
-                                <Label Grid.Column="2" Text="✓" FontSize="20" TextColor="{StaticResource Accent}" VerticalOptions="Center" IsVisible="{Binding IsSelected}" />
+                                <Label Grid.Column="2" Text="✓" FontSize="20" TextColor="{DynamicResource Accent}" VerticalOptions="Center" IsVisible="{Binding IsSelected}" />
                             </Grid>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:EcosystemViewModel}}, Path=SelectDeviceCommand}" CommandParameter="{Binding .}" />
@@ -82,7 +82,7 @@
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:SharableSubscription">
                                 <Grid ColumnDefinitions="Auto,*">
-                                    <CheckBox IsChecked="{Binding IsSelected}" Color="{StaticResource Accent}" />
+                                    <CheckBox IsChecked="{Binding IsSelected}" Color="{DynamicResource Accent}" />
                                     <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center" />
                                 </Grid>
                             </DataTemplate>
@@ -96,7 +96,7 @@
             <Border x:Name="CodeCard" Style="{StaticResource Card}" IsVisible="{Binding IsSending}" Margin="0,14,0,0">
                 <VerticalStackLayout Spacing="2">
                     <Label Text="Code — must match the other device" Style="{StaticResource Caption}" HorizontalOptions="Center" />
-                    <Label Text="{Binding Code}" FontSize="34" FontFamily="OpenSansSemibold" HorizontalOptions="Center" TextColor="{StaticResource Text}" CharacterSpacing="4" />
+                    <Label Text="{Binding Code}" FontSize="34" FontFamily="OpenSansSemibold" HorizontalOptions="Center" TextColor="{DynamicResource Text}" CharacterSpacing="4" />
                 </VerticalStackLayout>
             </Border>
             <Label Text="{Binding Message}" Style="{StaticResource Hint}" Margin="4,10,4,0" />

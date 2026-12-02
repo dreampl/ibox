@@ -84,6 +84,9 @@ public sealed record OrchestratorDependencies
     /// <summary>Called before a main (not Dual-VPN-only) connect: e.g. an IPsec second VPN switches to split tunnel.</summary>
     public Func<CancellationToken, Task>? BeforeMainConnect { get; init; }
 
+    public Func<ProxyProfile,CancellationToken,Task<ProxyProfile>>? AuthorizeProfile { get; init; }
+    public Func<CancellationToken,Task>? BeforeBackendStop { get; init; }
+
     /// <summary>Relay limits a new session starts with.</summary>
     public Func<Domain.Usage.TrafficLimits> Limits { get; init; } = static () => Domain.Usage.TrafficLimits.None;
 
@@ -780,6 +783,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
     {
         // Fingerprint/ALPN hardening and the measured handshake variant are applied here; the stored
         // profile stays as the user/provider defined it.
+        if(_d.AuthorizeProfile is {} authorize) { profile=await authorize(profile,ct).ConfigureAwait(false); }
         var tuned = await _d.Tuner.PrepareAsync(profile, ct).ConfigureAwait(false);
         // Server names (and Direct sites, when asked) are looked up with the chosen resolver: the fastest clean one of
         // this network (smart) or the user's own pick, instead of the system's.
@@ -1116,6 +1120,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
 
     private async Task DisconnectCoreAsync(CancellationToken ct)
     {
+        if(_d.BeforeBackendStop is {} protect) { await protect(ct).ConfigureAwait(false); }
         var connecting = Volatile.Read(ref _connectCts);
         connecting?.Cancel();
         _session?.Watchdog.Cancel();
@@ -1196,6 +1201,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
         await CloseHistoryAsync(session, outcome, error).ConfigureAwait(false);
         if (stopBackend)
         {
+            if(_d.BeforeBackendStop is {} protect) { await protect(CancellationToken.None).ConfigureAwait(false); }
             if (cancelled)
             {
                 await StopOrKillAsync(session.Backend).ConfigureAwait(false);

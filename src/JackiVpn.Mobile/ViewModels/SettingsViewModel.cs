@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(MobileServices services)
     {
         _s = services;
+        services.ClaudeGuard.Changed+=(_,_)=>Fmt.OnUi(()=>OnPropertyChanged(nameof(ClaudeProtectionStatus)));
         services.Settings.Changed += (_, _) => Fmt.OnUi(() => OnPropertyChanged(string.Empty));
         services.Orchestrator.StatusChanged += (_, _) => Fmt.OnUi(() => OnPropertyChanged(nameof(ShowApplyHint)));
         services.Updates.Changed += (_, _) => Fmt.OnUi(() =>
@@ -93,6 +94,27 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ general
+
+    public string ClaudeProtectionValue=>_s.Settings.Current.KillSwitch.ClaudeOfflineBlock?L.Get("Guard_On"):L.Get("Guard_Off");
+    public string ClaudeProtectionStatus=>L.Guard(_s.ClaudeGuard.Status);
+    [RelayCommand]
+    private async Task ToggleClaudeProtectionAsync()
+    {
+        var enabled=!_s.Settings.Current.KillSwitch.ClaudeOfflineBlock;
+        if(enabled && (Platform.CurrentActivity is not {} activity || !await Platforms.Android.VpnPermission.RequestAsync(activity))) { return; }
+        _s.Settings.Update(s=>s with { KillSwitch=s.KillSwitch with { ClaudeOfflineBlock=enabled } });
+        if(enabled && _s.Orchestrator.State==ConnectionState.Connected) { await _s.Orchestrator.ReconnectAsync("Claude protection enabled",_s.Lifetime); }
+        await _s.ClaudeGuard.RefreshAsync(_s.Lifetime);
+    }
+
+    public string ThemeValue => S.Ui.Theme switch { Domain.Settings.AppTheme.Light=>L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.System=>L.Get("Set_ThemeSystem"),_=>L.Get("Set_ThemeDark") };
+    [RelayCommand]
+    private async Task ChooseThemeAsync()
+    {
+        var selected=await Sheets.PickAsync(L.Get("Set_Theme"),[new(L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.Light),new(L.Get("Set_ThemeDark"),Domain.Settings.AppTheme.Dark),new(L.Get("Set_ThemeSystem"),Domain.Settings.AppTheme.System)],S.Ui.Theme);
+        _s.Settings.Update(x=>x with { Ui=x.Ui with { Theme=selected } });
+        OnPropertyChanged(nameof(ThemeValue));
+    }
 
     public string LanguageValue => S.Ui.Language switch
     {

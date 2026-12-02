@@ -21,6 +21,11 @@ using Microsoft.Extensions.Logging;
 
 namespace JackiVpn.Desktop.ViewModels;
 
+public sealed record ServerGroupKey(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
 public sealed partial class ServerItem : ObservableObject
 {
     [ObservableProperty]
@@ -70,6 +75,8 @@ public sealed partial class ServerItem : ObservableObject
     public string Name => Profile.DisplayName;
 
     public string SubscriptionName { get; }
+
+    public ServerGroupKey GroupKey => new(Profile.Origin.SubscriptionId ?? string.Empty, SubscriptionName);
 
     public string Details
     {
@@ -170,6 +177,12 @@ public sealed partial class ServersViewModel : ObservableObject
     [ObservableProperty]
     private string _summary = string.Empty;
 
+    [ObservableProperty]
+    private bool _isUpdatingGroup;
+
+    [ObservableProperty]
+    private string _groupProgress = string.Empty;
+
     public ServersViewModel(AppServices services, IDialogService dialogs)
     {
         _s = services;
@@ -177,7 +190,7 @@ public sealed partial class ServersViewModel : ObservableObject
         View = CollectionViewSource.GetDefaultView(Items);
         View.Filter = o => o is ServerItem i && Matches(i);
         // The list shows which subscription each server belongs to (one collapsible group per subscription).
-        View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ServerItem.SubscriptionName)));
+        View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ServerItem.GroupKey)));
         services.Health.Progress += (_, p) => Ui.Post(() =>
         {
             if (_byId.TryGetValue(p.ProfileId, out var item))
@@ -416,6 +429,36 @@ public sealed partial class ServersViewModel : ObservableObject
     private async Task TestAllAsync() => await TestAsync(View.Cast<ServerItem>().ToList());
 
     [RelayCommand]
+    private async Task TestGroupAsync(string? subscriptionId)
+    {
+        if (subscriptionId is null) { return; }
+        await TestAsync(Items.Where(i => i.GroupKey.Id == subscriptionId).ToList());
+    }
+
+    [RelayCommand]
+    private async Task RefreshGroupAsync(string? subscriptionId)
+    {
+        if (string.IsNullOrEmpty(subscriptionId) || IsUpdatingGroup) { return; }
+        IsUpdatingGroup = true;
+        var name = Items.FirstOrDefault(i => i.GroupKey.Id == subscriptionId)?.SubscriptionName ?? "Subscription";
+        GroupProgress = $"Updating {name}…";
+        try
+        {
+            var report = await _s.SubscriptionService.RefreshAsync(subscriptionId, _s.Lifetime);
+            GroupProgress = report.Succeeded
+                ? $"{name}: {report.Added} new, {report.Changed} changed, {report.Removed} removed."
+                : $"{name}: update failed — {SecretRedactor.Redact(report.Error ?? "Unknown error")}. Existing servers were kept.";
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) { GroupProgress = $"{name}: update cancelled."; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            GroupProgress = $"{name}: update failed — {SecretRedactor.Redact(ex.Message)}";
+        }
+        finally { IsUpdatingGroup = false; }
+    }
+
+    [RelayCommand]
     private async Task TestOneAsync(ServerItem? item)
     {
         if (item is not null)
@@ -450,6 +493,10 @@ public sealed partial class ServersViewModel : ObservableObject
         catch (OperationCanceledException)
         {
             TestProgress = "Test cancelled.";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            TestProgress = "Test failed — " + SecretRedactor.Redact(ex.Message);
         }
         finally
         {

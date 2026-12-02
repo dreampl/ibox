@@ -4,25 +4,27 @@
                     xmlns:controls="clr-namespace:JackiVpn.Mobile.Controls">
 
     <Style TargetType="Page" ApplyToDerivedTypes="True">
-        <Setter Property="BackgroundColor" Value="{StaticResource Bg}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Bg}" />
         <Setter Property="Padding" Value="0" />
     </Style>
     <Style TargetType="Shell" ApplyToDerivedTypes="True">
-        <Setter Property="Shell.BackgroundColor" Value="{StaticResource Bg}" />
-        <Setter Property="Shell.ForegroundColor" Value="{StaticResource Text}" />
-        <Setter Property="Shell.TitleColor" Value="{StaticResource Text}" />
+        <Setter Property="Shell.BackgroundColor" Value="{DynamicResource Bg}" />
+        <Setter Property="Shell.ForegroundColor" Value="{DynamicResource Text}" />
+        <Setter Property="Shell.TitleColor" Value="{DynamicResource Text}" />
     </Style>
 
     <Style TargetType="Label">
-        <Setter Property="TextColor" Value="{StaticResource Text}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style x:Key="Title" TargetType="Label">
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="FontSize" Value="24" />
     </Style>
     <Style x:Key="Section" TargetType="Label">
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="FontSize" Value="16" />
     </Style>
@@ -30,26 +32,27 @@
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="CharacterSpacing" Value="1.2" />
-        <Setter Property="TextColor" Value="{StaticResource Text3}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text3}" />
     </Style>
     <Style x:Key="Caption" TargetType="Label">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="TextColor" Value="{StaticResource Text2}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text2}" />
     </Style>
     <Style x:Key="Hint" TargetType="Label">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="TextColor" Value="{StaticResource Text3}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text3}" />
         <Setter Property="LineBreakMode" Value="WordWrap" />
     </Style>
     <Style x:Key="Value" TargetType="Label">
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="FontSize" Value="15" />
     </Style>
 
     <!-- Surfaces -->
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
-        <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface}" />
+        <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 22" />
         <Setter Property="Padding" Value="16" />
@@ -57,15 +60,15 @@
         <Setter Property="controls:Motion.Appear" Value="True" />
     </Style>
     <Style x:Key="Chip" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface2}" />
-        <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface2}" />
+        <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 16" />
         <Setter Property="Padding" Value="12,6" />
     </Style>
     <Style x:Key="GlassInput" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface2}" />
-        <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface2}" />
+        <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="StrokeShape" Value="RoundRectangle 16" />
         <Setter Property="Padding" Value="14,0" />
@@ -73,9 +76,9 @@
 
     <!-- Buttons -->
     <Style TargetType="Button">
-        <Setter Property="TextColor" Value="{StaticResource Text}" />
-        <Setter Property="BackgroundColor" Value="{StaticResource Surface2}" />
-        <Setter Property="BorderColor" Value="{StaticResource Stroke}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface2}" />
+        <Setter Property="BorderColor" Value="{DynamicResource Stroke}" />
         <Setter Property="BorderWidth" Value="1" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
@@ -97,14 +100,14 @@
         </Setter>
     </Style>
     <Style x:Key="Primary" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource PrimaryGradient}" />
+        <Setter Property="Background" Value="{DynamicResource PrimaryGradient}" />
         <Setter Property="BorderWidth" Value="0" />
         <Setter Property="TextColor" Value="White" />
     </Style>
     <Style x:Key="Ghost" TargetType="Button">
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="BorderWidth" Value="0" />
-        <Setter Property="TextColor" Value="{StaticResource Primary2}" />
+        <Setter Property="TextColor" Value="{DynamicResource Primary2}" />
     </Style>
     <Style x:Key="Pill" TargetType="Button">
         <Setter Property="BorderColor" Value="Transparent" />
@@ -118,36 +121,36 @@
     </Style>
 
     <Style TargetType="Entry">
-        <Setter Property="TextColor" Value="{StaticResource Text}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Text3}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
+        <Setter Property="PlaceholderColor" Value="{DynamicResource Text3}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style TargetType="Editor">
-        <Setter Property="TextColor" Value="{StaticResource Text}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Text3}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
+        <Setter Property="PlaceholderColor" Value="{DynamicResource Text3}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
     </Style>
     <Style TargetType="Picker">
-        <Setter Property="TextColor" Value="{StaticResource Text}" />
-        <Setter Property="TitleColor" Value="{StaticResource Text2}" />
+        <Setter Property="TextColor" Value="{DynamicResource Text}" />
+        <Setter Property="TitleColor" Value="{DynamicResource Text2}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style TargetType="Switch">
-        <Setter Property="OnColor" Value="{StaticResource Primary}" />
+        <Setter Property="OnColor" Value="{DynamicResource Primary}" />
         <Setter Property="ThumbColor" Value="White" />
     </Style>
     <Style TargetType="CheckBox">
-        <Setter Property="Color" Value="{StaticResource Primary}" />
+        <Setter Property="Color" Value="{DynamicResource Primary}" />
     </Style>
     <Style TargetType="ProgressBar">
-        <Setter Property="ProgressColor" Value="{StaticResource Primary}" />
+        <Setter Property="ProgressColor" Value="{DynamicResource Primary}" />
     </Style>
     <Style TargetType="ActivityIndicator">
-        <Setter Property="Color" Value="{StaticResource Primary2}" />
+        <Setter Property="Color" Value="{DynamicResource Primary2}" />
     </Style>
     <Style TargetType="RefreshView">
-        <Setter Property="RefreshColor" Value="{StaticResource Primary}" />
+        <Setter Property="RefreshColor" Value="{DynamicResource Primary}" />
     </Style>
 </ResourceDictionary>

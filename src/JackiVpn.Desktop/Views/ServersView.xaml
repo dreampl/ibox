@@ -1,4 +1,4 @@
-<UserControl x:Class="JackiVpn.Desktop.Views.ServersView"
+﻿<UserControl x:Class="JackiVpn.Desktop.Views.ServersView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:JackiVpn.Desktop.ViewModels"
@@ -72,6 +72,7 @@
                     </StackPanel>
                 </DockPanel>
             </v:ClaySurface>
+            <TextBlock Text="{Binding GroupProgress}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,8" />
         </StackPanel>
 
         <Grid>
@@ -102,7 +103,7 @@
                                                                                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" VerticalAlignment="Center">
                                                                                     <Run Text="{Binding ItemCount, Mode=OneWay}" /><Run Text=" servers" />
                                                                                 </TextBlock>
-                                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.TextSecondary}" VerticalAlignment="Center" />
+                                                                                <TextBlock Text="{Binding Name.Name}" FontWeight="SemiBold" Foreground="{DynamicResource B.TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                                             </DockPanel>
                                                                         </Border>
                                                                         <ControlTemplate.Triggers>

@@ -15,14 +15,29 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        if (!OperatingSystem.IsAndroidVersionAtLeast(35))
-        {
-            // Android 15+ is edge-to-edge (bar colors are ignored there); older versions get the app's dark bars.
-            Window?.SetStatusBarColor(Android.Graphics.Color.ParseColor("#08090D"));
-            Window?.SetNavigationBarColor(Android.Graphics.Color.ParseColor("#0B0C10"));
-        }
+        Services.Appearance.Changed+=OnAppearanceChanged;
+        ApplyBars();
 
         OpenRoute(Intent);
+    }
+
+    private void OnAppearanceChanged(object? sender,EventArgs e)=>MainThread.BeginInvokeOnMainThread(ApplyBars);
+    private void ApplyBars()
+    {
+        if(Window is null) { return; }
+        var light=Microsoft.Maui.Controls.Application.Current?.RequestedTheme==AppTheme.Light;
+        if(!OperatingSystem.IsAndroidVersionAtLeast(35))
+        {
+            var color=Android.Graphics.Color.ParseColor(light?"#F2F3F5":"#141517");
+            Window.SetStatusBarColor(color);Window.SetNavigationBarColor(color);Window.StatusBarContrastEnforced=false;
+        }
+        Window.NavigationBarContrastEnforced=false;
+        var controller=AndroidX.Core.View.WindowCompat.GetInsetsController(Window,Window.DecorView);
+        if(controller is not null) { controller.AppearanceLightStatusBars=light;controller.AppearanceLightNavigationBars=light; }
+    }
+    protected override void OnDestroy()
+    {
+        Services.Appearance.Changed-=OnAppearanceChanged; base.OnDestroy();
     }
 
     protected override void OnNewIntent(Intent? intent)

@@ -56,6 +56,9 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty] private string _speedPing = "—";
     private CancellationTokenSource? _speedCts;
 
+    public bool ClaudeProtectionOn=>_s.Settings.Current.KillSwitch.ClaudeOfflineBlock;
+    public string ClaudeProtectionStatus=>Localization.L.Guard(_s.ClaudeGuard.Status);
+
     public HomeViewModel(MobileServices services)
     {
         _s = services;
@@ -68,6 +71,7 @@ public sealed partial class HomeViewModel : ObservableObject
             Raise(nameof(BigText), BigText);
         };
         services.Orchestrator.StatusChanged += (_, st) => Fmt.OnUi(() => Apply(st));
+        services.ClaudeGuard.Changed+=(_,_)=>Fmt.OnUi(()=> { OnPropertyChanged(nameof(ClaudeProtectionOn));OnPropertyChanged(nameof(ClaudeProtectionStatus)); });
         services.Settings.Changed += (_, _) => Fmt.OnUi(() =>
         {
             OnPropertyChanged(nameof(SmartMode));

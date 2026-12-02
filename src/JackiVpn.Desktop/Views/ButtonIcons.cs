@@ -20,7 +20,7 @@ public static class ButtonIcons
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
     private static readonly IReadOnlyDictionary<string, string> Glyphs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        ["previous"] = "\uE76B", ["next"] = "\uE76C", ["add"] = "\uE710", ["import"] = "\uE8B5",
+        ["previous"] = "\uE76B", ["next"] = "\uE76C", ["add"] = "\uE710", ["import"] = "\uE8B5", ["test"] = "\uE9D9",
         ["export"] = "\uE8B6", ["refresh"] = "\uE72C", ["edit"] = "\uE70F", ["delete"] = "\uE74D",
         ["close"] = "\uE711", ["copy"] = "\uE8C8", ["save"] = "\uE74E", ["music"] = "\uE8D6",
         ["profile"] = "\uE77B", ["logout"] = "\uE8AC",

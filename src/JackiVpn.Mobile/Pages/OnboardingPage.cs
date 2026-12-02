@@ -91,14 +91,31 @@ public sealed class OnboardingPage : ContentPage
     }
     private void Advanced()
     {
-        Page(Tx("Make IBOX yours", "ایباکس به سلیقهٔ تو"), Tx("Optional preferences. You can change these later.", "اختیاری است؛ بعداً هم می‌توانی تغییرشان بدهی."));
-        foreach (var (label, code) in new[] { ("فارسی", "fa"), ("English", "en"), (Tx("System language", "زبان سیستم"), "auto") })
-            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Language = code } }); L.Instance.Apply(code); FlowDirection = L.Flow; Advanced(); return Task.CompletedTask; }));
+        Page(Tx("Make IBOX yours", "ایباکس به سلیقهٔ تو"), Tx("These settings stay available in Settings.", "این گزینه‌ها همیشه از تنظیمات برنامه قابل تغییرند."));
+        _body.Remove(_actions);
+        Grid Section(string heading)
+        {
+            _body.Add(new Label { Text=heading,FontFamily="OpenSansSemibold",TextColor=Rtl.Res("Text"),FontSize=16 });
+            var grid=new Grid { ColumnDefinitions={new(GridLength.Star),new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8 };
+            _body.Add(grid);return grid;
+        }
+        var themes=Section(Tx("Appearance", "ظاهر برنامه"));var column=0;
         foreach (var (label, theme) in new[] { (Tx("Dark", "تاریک"),Domain.Settings.AppTheme.Dark), (Tx("Light", "روشن"),Domain.Settings.AppTheme.Light), (Tx("System", "سیستم"),Domain.Settings.AppTheme.System) })
-            AddBody(Action(label, () => { _s.Settings.Update(s => s with { Ui = s.Ui with { Theme=theme } }); Advanced(); return Task.CompletedTask; }));
-        var motion = new Switch { IsToggled = Reduced }; motion.Toggled += (_,e) => { _s.Settings.Update(s => s with { Ui = s.Ui with { ReduceMotion = e.Value } }); _hero.Reduced = Reduced; };
-        AddBody(new HorizontalStackLayout { Spacing=12, Children = { new Label { Text = Tx("Reduce motion", "حرکت کمتر"), TextColor=Rtl.Res("Text"), VerticalOptions=LayoutOptions.Center }, motion } });
-        AddBody(Action(Tx("Continue", "ادامه"), () => { Account(); return Task.CompletedTask; }, true));
+        {
+            var tile=Action(label,()=> { _s.Settings.Update(s=>s with { Ui=s.Ui with { Theme=theme } });Appearance.Apply(theme);Advanced();return Task.CompletedTask; });
+            tile.SetSelected(_s.Settings.Current.Ui.Theme==theme || theme==Domain.Settings.AppTheme.Dark && _s.Settings.Current.Ui.Theme is Domain.Settings.AppTheme.Gray or Domain.Settings.AppTheme.Black or Domain.Settings.AppTheme.Blue);
+            themes.Add(tile,column++,0);
+        }
+        var languages=Section(Tx("Language", "زبان برنامه"));column=0;
+        foreach(var (label,code) in new[] { ("فارسی","fa"),("English","en"),(Tx("System language","زبان سیستم"),"auto") })
+        {
+            var tile=Action(label,()=> { _s.Settings.Update(s=>s with { Ui=s.Ui with { Language=code } });L.Instance.Apply(code);FlowDirection=L.Flow;Advanced();return Task.CompletedTask; });
+            tile.SetSelected(_s.Settings.Current.Ui.Language==code);languages.Add(tile,column++,0);
+        }
+        var motion=new Switch { IsToggled=Reduced };
+        motion.Toggled+=(_,e)=> { _s.Settings.Update(s=>s with { Ui=s.Ui with { ReduceMotion=e.Value } });_hero.Reduced=Reduced; };
+        _body.Add(new HorizontalStackLayout { Spacing=12,Children={new Label { Text=Tx("Reduce motion","حرکت کمتر"),TextColor=Rtl.Res("Text"),VerticalOptions=LayoutOptions.Center },motion} });
+        var next=new Button { Text=Tx("Continue","ادامه") };next.Clicked+=(_,_)=>Account();_body.Add(next);
     }
     private async Task Import()
     {

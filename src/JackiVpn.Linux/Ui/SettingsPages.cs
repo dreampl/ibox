@@ -758,6 +758,13 @@ public sealed class AdvancedPage(Shell shell) : OptionsPage(shell)
 
 public sealed class SettingsPage(Shell shell) : OptionsPage(shell)
 {
+    private Control GuardStatus()
+    {
+        var text=Hint(S.ClaudeGuard.Status);
+        EventHandler changed=(_,_)=>Dispatcher.UIThread.Post(()=>text.Text=S.ClaudeGuard.Status);
+        S.ClaudeGuard.Changed+=changed;Track(()=>S.ClaudeGuard.Changed-=changed);return text;
+    }
+
     /// <summary>The MCP server entry for this install (the jackivpn binary itself, "mcp").</summary>
     private static string AgentConfig() =>
         "{\n  \"mcpServers\": {\n    \"ibox\": {\n      \"command\": " + System.Text.Json.JsonSerializer.Serialize(Environment.ProcessPath ?? "jackivpn") + ",\n      \"args\": [\"mcp\"]\n    }\n  }\n}";
@@ -775,6 +782,10 @@ public sealed class SettingsPage(Shell shell) : OptionsPage(shell)
                 [(AppTheme.System, "System"), (AppTheme.Light, "Light"), (AppTheme.Gray, "Gray"), (AppTheme.Black, "Black"), (AppTheme.Blue, "Blue")],
                 Cur.Ui.Theme == AppTheme.Dark ? AppTheme.Gray : Cur.Ui.Theme,
                 v => S.Settings.Update(x => x with { Ui = x.Ui with { Theme = v } })))),
+        Section("Language", null,Row("Language", "Can be changed after setup.",Combo(new[] { ("auto","System language"),("en","English"),("fa","فارسی") },Cur.Ui.Language,v=>S.Settings.Update(x=>x with { Ui=x.Ui with { Language=v } })))),
+        Section("Claude protection", "Blocks protected Claude processes without VPN. Install the DEB and AppArmor. CLI: jackivpn claude. Restart previously running Claude processes after enabling.",
+            Row("Enable Claude protection", null,Toggle(Cur.KillSwitch.ClaudeOfflineBlock,v=>S.Settings.Update(x=>x with { KillSwitch=x.KillSwitch with { ClaudeOfflineBlock=v } }))),
+            GuardStatus()),
         Section("Notch", "A small island on the top edge with the connection state, ping and what is playing; hover for more, drag along the edge.",
             Row("Show the notch", null, Toggle(Cur.Ui.Notch.Enabled, v => S.Settings.Update(x => x with { Ui = x.Ui with { Notch = x.Ui.Notch with { Enabled = v } } }))),
             Row("Live ping", null, Toggle(Cur.Ui.Notch.ShowPing, v => S.Settings.Update(x => x with { Ui = x.Ui with { Notch = x.Ui.Notch with { ShowPing = v } } }))),

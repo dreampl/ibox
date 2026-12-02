@@ -206,6 +206,7 @@ public sealed record DnsSettings
 
 public sealed record KillSwitchSettings
 {
+    public bool ClaudeOfflineBlock { get; init; }
     public bool Enabled { get; init; }
     public bool AllowLan { get; init; } = true;
 

@@ -26,6 +26,9 @@ const string Usage = """
     Ctrl+C disconnects.
     """;
 
+if(args is ["claude-guard-helper",..]) { return await LinuxClaudeGuard.HelperAsync(); }
+if(args is ["claude",..]) { return await LinuxClaudeGuard.LaunchAsync(args[1..]); }
+
 if (args is ["helper", ..])
 {
     // Started by pkexec when the app opens: the session's privileged helper (see LinuxPrivilege).

@@ -180,7 +180,7 @@ public sealed class ServerGroupHeader : ContentView
     private readonly Border _official;
     private readonly NexBadge _nex;
 
-    public ServerGroupHeader()
+    public ServerGroupHeader(ServersViewModel? servers = null)
     {
         _chevron.Color = Rtl.Res("Text3");
         _name.TextColor = Rtl.Res("Text2");
@@ -207,7 +207,16 @@ public sealed class ServerGroupHeader : ContentView
         grid.Add(_chevron, 3, 0);
         _count.HorizontalOptions = LayoutOptions.End;
         _count.VerticalOptions = LayoutOptions.Center;
-        Content = grid;
+        var header=new VerticalStackLayout { Spacing=0,Children={grid} };
+        if(servers is not null)
+        {
+            var update=new Button { Text=Localization.L.IsPersian?"به‌روزرسانی گروه":"Update group",FontSize=12,MinimumHeightRequest=44,Padding=new Thickness(10,4),Command=servers.RefreshGroupCommand };
+            var ping=new Button { Text=Localization.L.IsPersian?"پینگ گروه":"Ping group",FontSize=12,MinimumHeightRequest=44,Padding=new Thickness(10,4),Command=servers.TestGroupCommand };
+            update.SetBinding(Button.CommandParameterProperty,new Binding("."));ping.SetBinding(Button.CommandParameterProperty,new Binding("."));
+            update.SetBinding(IsVisibleProperty,new Binding(nameof(ServerGroup.SubscriptionId),converter:new HasSubscription()));
+            header.Add(new HorizontalStackLayout { Spacing=8,Children={update,ping} });
+        }
+        Content = header;
         var tap = new TapGestureRecognizer();
         tap.Tapped += (_, _) =>
         {
@@ -217,7 +226,13 @@ public sealed class ServerGroupHeader : ContentView
                 _ = _chevron.RotateToAsync(g.IsExpanded ? 0 : (Localization.L.IsPersian ? 90 : -90), Motion.Ms(380), Motion.Spring);
             }
         };
-        GestureRecognizers.Add(tap);
+        grid.GestureRecognizers.Add(tap);
+    }
+
+    private sealed class HasSubscription : IValueConverter
+    {
+        public object Convert(object? value,Type targetType,object? parameter,System.Globalization.CultureInfo culture)=>value is string { Length:>0 };
+        public object ConvertBack(object? value,Type targetType,object? parameter,System.Globalization.CultureInfo culture)=>throw new NotSupportedException();
     }
 
     protected override void OnBindingContextChanged()

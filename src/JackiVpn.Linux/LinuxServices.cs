@@ -32,13 +32,11 @@ public sealed class LinuxServices : IAsyncDisposable
         RunningUnderSudo = sudoUser is { Length: > 0 } && Environment.UserName == "root";
         var home = RunningUnderSudo ? Path.Combine("/home", sudoUser!) : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         DataDir = Path.Combine(home, ".local", "share", "jackivpn");
-#if DEBUG
         // Test copies keep their data apart from the real one.
         if (Environment.GetEnvironmentVariable("JACKIVPN_DATA_ROOT") is { Length: > 0 } root)
         {
-            DataDir = root;
+            DataDir = Path.GetFullPath(root);
         }
-#endif
         foreach (var dir in new[] { DataDir, LogsDir, Path.Combine(DataDir, "state"), Path.Combine(DataDir, "rulesets"), Path.Combine(DataDir, "run") })
         {
             Directory.CreateDirectory(dir);
@@ -107,6 +105,8 @@ public sealed class LinuxServices : IAsyncDisposable
             BestDns = () => DnsFinder.BestForNetwork(),
             Traffic = () => Traffic?.CurrentPolicy(),
             DualOnlyTraffic = () => Traffic?.CurrentPolicy(dualOnly: true),
+            AuthorizeProfile = SubscriptionService.AuthorizeConnectionAsync,
+            BeforeBackendStop = ct=>ClaudeGuard?.BlockBeforeStopAsync(ct)??Task.CompletedTask,
             BeforeMainConnect = ct => DualVpn.PrepareMainAsync(ct),
             Limits = () => Traffic?.CurrentLimits() ?? Domain.Usage.TrafficLimits.None,
             Rescue = Rescue,
@@ -200,11 +200,15 @@ public sealed class LinuxServices : IAsyncDisposable
                 () => Settings.Current,
                 privacyLog));
         Settings.Changed += (_, _) => Privacy.OnSettingsChanged();
+        ClaudeGuard=new Application.Privacy.ClaudeNetworkGuard(Settings,()=>Orchestrator.State,new LinuxClaudeGuard());ClaudeGuard.Start();
+        Orchestrator.StatusChanged+=(_,status)=>ClaudeGuard.Observe(status.State);
         UpdateSession = new(Updates,DataDir,()=>Orchestrator.DisconnectAsync(),LinuxUpdateSession.InstallDebAsync);
     }
 
     /// <summary>Time zone matching and the "already on our servers through another app / the router" check.</summary>
     public Application.Privacy.PrivacyFeatures Privacy { get; }
+
+    public Application.Privacy.ClaudeNetworkGuard ClaudeGuard { get; }
 
     public Application.Workplace.WorkplaceService Workplace { get; }
 
@@ -365,6 +369,7 @@ public sealed class LinuxServices : IAsyncDisposable
         await RoutingEditor.DisposeAsync().ConfigureAwait(false);
         await Usage.DisposeAsync().ConfigureAwait(false);
         await Orchestrator.DisposeAsync().ConfigureAwait(false);
+        ClaudeGuard.Dispose();
         _loggerFactory.Dispose();
         if (RunningUnderSudo && Environment.GetEnvironmentVariable("SUDO_UID") is { } uid && Environment.GetEnvironmentVariable("SUDO_GID") is { } gid)
         {

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -51,6 +51,43 @@ public sealed class SubscriptionDrawerTests
             Click("Back");
             Assert.NotNull(Find("Sign in with Telegram"));
             Assert.False(shell.Services.Settings.Current.Ui.TourSeen);
+            void WaitFor(Func<bool> ready)
+            {
+                var timeout = DateTime.UtcNow.AddSeconds(15);
+                while (!ready() && DateTime.UtcNow < timeout) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(20); }
+                Assert.True(ready());
+            }
+            T Pump<T>(Task<T> task) { WaitFor(() => task.IsCompleted); return task.GetAwaiter().GetResult(); }
+            await using var groupServer = new GroupSubscriptionFixture();
+            var alpha = Pump(shell.Services.SubscriptionService.AddAsync(groupServer.Url("alpha"), "Same name", null, CancellationToken.None));
+            var beta = Pump(shell.Services.SubscriptionService.AddAsync(groupServer.Url("beta"), "Same name", null, CancellationToken.None));
+            Assert.Null(alpha.LastError); Assert.Null(beta.LastError);
+            var requestedProfiles = new System.Collections.Concurrent.ConcurrentBag<string>();
+            var probeDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var groupPage = new ServersPage(shell, (profiles, ct) =>
+            {
+                foreach (var profile in profiles) { requestedProfiles.Add(profile.Id); }
+                return probeDone.Task.WaitAsync(ct);
+            });
+            groupPage.Show();
+            var loadGroups = groupPage.LoadAsync(); WaitFor(() => loadGroups.IsCompleted); await loadGroups;
+            var groupUpdates = groupPage.GetLogicalDescendants().OfType<Button>().Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Update group Same name").ToList();
+            Assert.Equal(2, groupUpdates.Count);
+            var alphaBefore = groupServer.Requests["alpha"]; var betaBefore = groupServer.Requests["beta"];
+            groupUpdates.Single(b => b.Tag is string id && id == alpha.Id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            WaitFor(() => groupServer.Requests["alpha"] > alphaBefore);
+            WaitFor(() => groupPage.GetLogicalDescendants().OfType<Button>().Count(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Update group Same name" && b.IsEnabled) == 2);
+            Assert.Equal(betaBefore, groupServer.Requests["beta"]);
+            var pings = groupPage.GetLogicalDescendants().OfType<Button>().Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Ping group Same name").ToList();
+            Assert.Equal(2, pings.Count);
+            pings.Single(b => b.Tag is string id && id == alpha.Id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var alphaProfile = (await shell.Services.Profiles.GetBySubscriptionAsync(alpha.Id, CancellationToken.None)).Single();
+            WaitFor(() => !requestedProfiles.IsEmpty);
+            Assert.Equal(new[] { alphaProfile.Id }, requestedProfiles.ToArray());
+            Assert.All(groupPage.GetLogicalDescendants().OfType<Button>().Where(b => (Avalonia.Automation.AutomationProperties.GetName(b) ?? "").StartsWith("Ping group", StringComparison.Ordinal)), b => Assert.False(b.IsEnabled));
+            probeDone.SetResult();
+            WaitFor(() => groupPage.GetLogicalDescendants().OfType<Button>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Ping group Same name" && b.IsEnabled));
+            groupPage.Reset();
             var rendered=new Shell(preview:true);
             try
             {
@@ -77,6 +114,11 @@ public sealed class SubscriptionDrawerTests
                 var about=rendered.GetLogicalDescendants().OfType<Button>().Single(b=>b.Content is string text&&text=="About");about.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var updates=rendered.GetLogicalDescendants().OfType<Button>().Single(b=>b.Content is string text&&text=="View updates");updates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Capture("linux-updates.png");rendered.CloseDrawer();
                 rendered.Services.Settings.Update(s=>s with { Ui=s.Ui with { ReduceMotion=true } });_=rendered.ShowTourAsync();Capture("linux-tour.png");
+                var advancedSetup=rendered.GetLogicalDescendants().OfType<Button>().Single(b=>b.Content is string t&&t.StartsWith("Advanced setup",StringComparison.Ordinal));advancedSetup.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Contains(rendered.GetLogicalDescendants().OfType<TextBlock>(),t=>t.Text=="Appearance");Assert.Contains(rendered.GetLogicalDescendants().OfType<TextBlock>(),t=>t.Text=="Language");
+                var lightChoice=rendered.GetLogicalDescendants().OfType<Button>().Single(b=>Avalonia.Automation.AutomationProperties.GetName(b)=="Light");lightChoice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(Domain.Settings.AppTheme.Light,rendered.Services.Settings.Current.Ui.Theme);
+                Assert.Contains(rendered.GetLogicalDescendants().OfType<Button>(),b=>Avalonia.Automation.AutomationProperties.GetName(b)=="Light"&&b.BorderThickness==new Thickness(2));Capture("linux-advanced-setup.png");
 
             }
             finally { rendered.Lifetime.Cancel();await rendered.Services.DisposeAsync(); }

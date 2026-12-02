@@ -24,6 +24,7 @@ public sealed class MainPage : ContentPage
     private readonly View?[] _views = new View?[4];
     private int _current = -1;
     private bool _switching;
+    private bool _rebuildPending;
 
     public MainPage(IServiceProvider services)
     {
@@ -44,7 +45,7 @@ public sealed class MainPage : ContentPage
             InputTransparent = true,
             Children =
             {
-                new BoxView { Background = (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["BottomScrim"] },
+                new BoxView().Also(v=>v.SetDynamicResource(VisualElement.BackgroundProperty,"BottomScrim")),
             },
         };
 
@@ -52,7 +53,7 @@ public sealed class MainPage : ContentPage
         var app=Resolve<Services.MobileServices>();
         app.Updates.Changed += (_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ releaseChip.IsVisible=app.Updates.ShouldOffer; releaseChip.Text="↑ IBOX "+app.Updates.Available?.VersionText+" · "+(L.IsPersian?"تازه‌ها":"What's new"); });
         releaseChip.Clicked+=async(_,_)=>await Navigation.PushModalAsync(new NavigationPage(new ReleasePage(app,Resolve<SettingsViewModel>())));
-        Services.Appearance.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; Rebuild(); });
+        Services.Appearance.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; _nav.RefreshAppearance(); Rebuild(); });
         Content = new Grid { Children = { _host, floor, _nav, releaseChip, _sheet } };
         _nav.SelectedChanged += (_, i) => _ = ShowAsync(i);
         _nav.AddTapped += (_, _) => _ = AddAsync();
@@ -229,6 +230,7 @@ public sealed class MainPage : ContentPage
         finally
         {
             _switching = false;
+            if(_rebuildPending) { _rebuildPending=false;MainThread.BeginInvokeOnMainThread(Rebuild); }
         }
     }
 
@@ -295,6 +297,7 @@ public sealed class MainPage : ContentPage
     /// <summary>Language switch: rebuild every view so texts and the reading direction change everywhere (the bar relabels itself).</summary>
     private void Rebuild()
     {
+        if(_switching) { _rebuildPending=true;return; }
         FlowDirection = L.Flow;
         Resolve<HomeViewModel>().Relocalize();
         Resolve<ServersViewModel>().Relocalize();

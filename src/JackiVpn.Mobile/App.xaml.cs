@@ -20,11 +20,11 @@ public partial class App : Microsoft.Maui.Controls.Application
 
     private Domain.Settings.AppTheme? _theme;
 
-    private static async Task StartAsync(MobileServices app)
+    private async Task StartAsync(MobileServices app)
     {
         await app.InitializeAsync();
         _ = app.Privacy.StartAsync(CancellationToken.None);
-        MainThread.BeginInvokeOnMainThread(() => { Appearance.Apply(app.Settings.Current.Ui.Theme); L.Instance.Apply(app.Settings.Current.Ui.Language); });
+        MainThread.BeginInvokeOnMainThread(() => { _theme=app.Settings.Current.Ui.Theme;Appearance.Apply(_theme.Value); L.Instance.Apply(app.Settings.Current.Ui.Language); });
     }
 
     /// <summary>A new Shell for every window: Android creates a new activity (and window) after Back + reopen.</summary>

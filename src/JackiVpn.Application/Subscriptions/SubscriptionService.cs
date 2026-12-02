@@ -92,6 +92,26 @@ public sealed class SubscriptionService
 
     private IReadOnlyDictionary<string, string>? DeviceHeaders(bool send) => send && _device?.Invoke() is { } d ? d.Headers() : null;
 
+    public async Task<ProxyProfile> AuthorizeConnectionAsync(ProxyProfile profile,CancellationToken ct)
+    {
+        if(profile.Origin.SubscriptionId is not {} id) { return profile; }
+        var subscription=await _subscriptions.GetAsync(id,ct).ConfigureAwait(false);
+        if(subscription is null) { throw new Connection.ConnectionException("This subscription was removed. Choose another server."); }
+        var source=await _subscriptions.GetSourceUrlAsync(id,ct).ConfigureAwait(false);
+        if(!OfficialProviders.IsOfficialUrl(source) && subscription.Metadata.DeviceLimit is not >0 && subscription.DeviceLimit==DeviceLimitState.Unknown) { return profile; }
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        SubscriptionUpdateReport report;
+        try { report=await RefreshGuardedAsync(id,true,timeout.Token).ConfigureAwait(false); }
+        catch(OperationCanceledException) when(!ct.IsCancellationRequested) { throw new Connection.ConnectionException("The provider could not verify this device's access. Try again when the subscription server is reachable."); }
+        subscription=await _subscriptions.GetAsync(id,ct).ConfigureAwait(false)??subscription;
+        if(subscription.DeviceLimit==DeviceLimitState.LimitReached) { throw new Connection.ConnectionException("The subscription's device limit has been reached. Disconnect another device or ask your provider to release a slot."); }
+        if(subscription.DeviceLimit==DeviceLimitState.DeviceIdRequired) { throw new Connection.ConnectionException("The provider requires a device ID. Enable Send device ID for this subscription."); }
+        if(!report.Succeeded) { throw new Connection.ConnectionException("Could not verify this subscription's device limit. Refresh it and retry."); }
+        var latest=await _profiles.GetAsync(profile.Id,ct).ConfigureAwait(false);
+        if(latest is null || latest.SyncState==ProfileSyncState.RemovedByProvider) { throw new Connection.ConnectionException("This server was removed by the provider. Choose another server."); }
+        return latest;
+    }
+
     public event EventHandler<SubscriptionUpdateReport>? Updated;
 
     public async Task<Uri?> GetNexManagementUriAsync(string id, CancellationToken ct)
@@ -185,12 +205,14 @@ public sealed class SubscriptionService
         return await _subscriptions.GetAsync(subscription.Id, ct).ConfigureAwait(false) ?? subscription;
     }
 
-    public async Task<SubscriptionUpdateReport> RefreshAsync(string subscriptionId, CancellationToken ct)
+    public Task<SubscriptionUpdateReport> RefreshAsync(string subscriptionId, CancellationToken ct)=>RefreshGuardedAsync(subscriptionId,false,ct);
+
+    private async Task<SubscriptionUpdateReport> RefreshGuardedAsync(string subscriptionId,bool requireDeviceAdmission,CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await RefreshCoreAsync(subscriptionId, ct).ConfigureAwait(false);
+            return await RefreshCoreAsync(subscriptionId, ct,requireDeviceAdmission).ConfigureAwait(false);
         }
         finally
         {
@@ -198,7 +220,7 @@ public sealed class SubscriptionService
         }
     }
 
-    private async Task<SubscriptionUpdateReport> RefreshCoreAsync(string subscriptionId, CancellationToken ct)
+    private async Task<SubscriptionUpdateReport> RefreshCoreAsync(string subscriptionId, CancellationToken ct,bool requireDeviceAdmission)
     {
         var sub = await _subscriptions.GetAsync(subscriptionId, ct).ConfigureAwait(false)
             ?? throw new SubscriptionException("Subscription not found.");
@@ -222,6 +244,7 @@ public sealed class SubscriptionService
         SubscriptionFetchRequest Request(string from) => new()
         {
             Url = from,
+            RequireDeviceAdmission=requireDeviceAdmission,
             ETag = needsCleanup ? null : sub.ETag,
             LastModified = needsCleanup ? null : sub.LastModified,
             PreviousContentHash = needsCleanup ? null : sub.ContentHash,

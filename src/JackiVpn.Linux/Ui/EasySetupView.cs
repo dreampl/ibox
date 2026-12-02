@@ -20,7 +20,17 @@ internal sealed class EasySetupView : Border
     private readonly SetupGlyph _hero = new() { Width=76,Height=76,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,24) };
     private SetupSymbol _symbol=SetupSymbol.Telegram;
     private bool _busy, _finishing, _advanced;
-    internal void RefreshAppearance() { if (_advanced) { Advanced(); } else { Background=B(Ui.Window); } }
+    internal void RefreshAppearance()
+    {
+        if (Child is Viewbox { Child: StackPanel stage })
+        {
+            foreach (var button in stage.Children.OfType<Button>())
+            {
+                button.Background = B(TileBg); button.Foreground = B(Text); button.BorderBrush = B(Ui.Border);
+            }
+        }
+        if (_advanced) { Advanced(); } else { Background = B(Ui.Window); }
+    }
     private bool Reduced => _shell.Services.Settings.Current.Ui.ReduceMotion;
 
     public EasySetupView(Shell shell)
@@ -110,16 +120,32 @@ internal sealed class EasySetupView : Border
     }
     private void Advanced()
     {
-        Page("Make IBOX yours", "Optional preferences. Choose a theme and language, then continue."); _advanced=true;
-        foreach (var (label, theme) in new[] { ("Dark", Domain.Settings.AppTheme.Dark), ("Light", Domain.Settings.AppTheme.Light), ("Follow system", Domain.Settings.AppTheme.System) })
-            AddBody(Action(label, () => { _shell.Services.Settings.Update(s => s with { Ui = s.Ui with { Theme = theme } }); return Task.CompletedTask; }));
-        var languages = new StackPanel { Orientation=Orientation.Horizontal, Spacing=12 };
-        foreach (var (label, language) in new[] { ("فارسی", "fa"), ("English", "en"), ("System language", "auto") })
-            languages.Children.Add(Ghost(label, () => _shell.Services.Settings.Update(s => s with { Ui=s.Ui with { Language=language } })));
-        AddBody(languages);
-        var reduce = new CheckBox { Content="Reduce motion", IsChecked=Reduced };
-        reduce.IsCheckedChanged += (_,_) => { _shell.Services.Settings.Update(s => s with { Ui=s.Ui with { ReduceMotion=reduce.IsChecked==true } }); _hero.Reduced=Reduced; }; AddBody(reduce);
-        AddBody(Action("Continue", () => { Account(); return Task.CompletedTask; },true));
+        Page("Make IBOX yours", "Appearance and language can always be changed in Settings."); _advanced=true;
+        _body.Children.Remove(_actions);
+        UniformGrid Section(string title)
+        {
+            _body.Children.Add(T(title,16,FontWeight.SemiBold));
+            var choices=new UniformGrid { Columns=3 };_body.Children.Add(choices);return choices;
+        }
+        void Selected(Button button,bool selected)
+        {
+            button.Background=B(selected?TileBg:CardBg);button.BorderBrush=B(Accent);button.BorderThickness=new Thickness(selected?2:0);
+        }
+        var themes=Section("Appearance");
+        foreach(var (label,theme) in new[] { ("Dark",Domain.Settings.AppTheme.Dark),("Light",Domain.Settings.AppTheme.Light),("Follow system",Domain.Settings.AppTheme.System) })
+        {
+            var button=Action(label,()=> { _shell.Services.Settings.Update(s=>s with { Ui=s.Ui with { Theme=theme } });Advanced();return Task.CompletedTask; });
+            Selected(button,_shell.Services.Settings.Current.Ui.Theme==theme || theme==Domain.Settings.AppTheme.Dark && _shell.Services.Settings.Current.Ui.Theme is Domain.Settings.AppTheme.Black or Domain.Settings.AppTheme.Blue or Domain.Settings.AppTheme.Gray);themes.Children.Add(button);
+        }
+        var languages=Section("Language");
+        foreach(var (label,language) in new[] { ("فارسی","fa"),("English","en"),("System language","auto") })
+        {
+            var button=Action(label,()=> { _shell.Services.Settings.Update(s=>s with { Ui=s.Ui with { Language=language } });Advanced();return Task.CompletedTask; });
+            Selected(button,_shell.Services.Settings.Current.Ui.Language==language);languages.Children.Add(button);
+        }
+        var reduce=new CheckBox { Content="Reduce motion",IsChecked=Reduced };
+        reduce.IsCheckedChanged+=(_,_)=> { _shell.Services.Settings.Update(s=>s with { Ui=s.Ui with { ReduceMotion=reduce.IsChecked==true } });_hero.Reduced=Reduced; };
+        _body.Children.Add(reduce);_body.Children.Add(Ghost("Continue",Account));
     }
     private async Task Import()
     {

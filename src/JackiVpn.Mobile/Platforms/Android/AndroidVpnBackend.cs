@@ -133,8 +133,13 @@ public sealed class AndroidVpnBackend(
 
     public async Task StopAsync(CancellationToken ct)
     {
-        JackiVpnService.Current?.CloseTunnel();
-        JackiVpnService.Stop(context);
+        var guard=Services.MobileServices.Instance?.Settings.Current.KillSwitch.ClaudeOfflineBlock==true;
+        if(guard && JackiVpnService.Current is {} service)
+        {
+            try { service.HoldClaude(); }
+            catch(global::Android.Content.PM.PackageManager.NameNotFoundException) { service.CloseTunnel();JackiVpnService.Stop(context); }
+        }
+        else { JackiVpnService.Current?.CloseTunnel();JackiVpnService.Stop(context); }
         await StopRunnerAsync().ConfigureAwait(false);
     }
 

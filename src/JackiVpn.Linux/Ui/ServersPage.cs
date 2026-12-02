@@ -16,8 +16,14 @@ using static JackiVpn.Linux.Ui.Ui;
 namespace JackiVpn.Linux.Ui;
 
 /// <summary>Every server, grouped by subscription, with search, tests, favourites and the same row actions as on Windows.</summary>
-public sealed class ServersPage(Shell shell) : Page(shell)
+public sealed class ServersPage : Page
 {
+    private readonly Func<IReadOnlyList<ProxyProfile>, CancellationToken, Task> _probeServers;
+
+    public ServersPage(Shell shell) : this(shell, (profiles, ct) => shell.Services.Health.TestAsync(profiles, new ProbeRequestOptions { Force = true }, ct)) { }
+
+    internal ServersPage(Shell shell, Func<IReadOnlyList<ProxyProfile>, CancellationToken, Task> probeServers) : base(shell) => _probeServers = probeServers;
+
     private readonly StackPanel _list = new() { Spacing = 4 };
     private readonly Border _dual = Clay(new Panel(), new Thickness(16, 12), 16);
     private readonly TextBox _search = new() { PlaceholderText = "Search servers", Width = 320 };
@@ -26,6 +32,8 @@ public sealed class ServersPage(Shell shell) : Page(shell)
     private Button? _testButton;
     private readonly OrbView _testOrb = new() { State = Domain.Visuals.OrbState.Searching, Tint = Accent, Width = 30, Height = 30, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private CancellationTokenSource? _testCts;
+    private readonly HashSet<string> _testingIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _updatingGroups = new(StringComparer.Ordinal);
     private List<ProxyProfile> _all = [];
     private Dictionary<string, (string Name, bool Official, bool Nex)> _subs = [];
     private bool _renderQueued;
@@ -52,14 +60,14 @@ public sealed class ServersPage(Shell shell) : Page(shell)
             },
         };
         _search.TextChanged += (_, _) => Render();
-        EventHandler<Application.Health.ProbeProgress> progress = (_, _) => QueueRender();
+        EventHandler<Application.Health.ProbeProgress> progress = (_, _) => Dispatcher.UIThread.Post(QueueRender);
         S.Health.Progress += progress;
         Track(() => S.Health.Progress -= progress);
         EventHandler<ConnectionStatus> status = (_, st) =>
         {
             if (st.State is ConnectionState.Connected or ConnectionState.Disconnected)
             {
-                QueueRender();
+                Dispatcher.UIThread.Post(QueueRender);
             }
         };
         S.Orchestrator.StatusChanged += status;
@@ -160,9 +168,9 @@ public sealed class ServersPage(Shell shell) : Page(shell)
 
     public async Task LoadAsync() => await Guard(async () =>
     {
-        _all = (await S.ServersAsync(Shell.Lifetime.Token)).ToList();
-        _subs = (await S.Subscriptions.GetAllAsync(Shell.Lifetime.Token)).ToDictionary(s => s.Id, s => (s.Name, s.IsOfficial, s.IsNex), StringComparer.Ordinal);
-        Render();
+        var all = (await S.ServersAsync(Shell.Lifetime.Token)).ToList();
+        var subs = (await S.Subscriptions.GetAllAsync(Shell.Lifetime.Token)).ToDictionary(s => s.Id, s => (s.Name, s.IsOfficial, s.IsNex), StringComparer.Ordinal);
+        await Dispatcher.UIThread.InvokeAsync(() => { _all = all; _subs = subs; Render(); });
     });
 
     private void QueueRender()
@@ -223,6 +231,24 @@ public sealed class ServersPage(Shell shell) : Page(shell)
             var (name, official, nex) = group.Key.Length > 0 && _subs.TryGetValue(group.Key, out var sub) ? sub : ("Manual", false, false);
             var collapsed = _collapsed.Contains(group.Key);
             groupPanel.Children.Add(GroupHeader(group.Key, name, official, group.Count(), collapsed));
+            var groupId = group.Key;
+            var actions = new WrapPanel { Orientation = Orientation.Horizontal };
+            if (groupId.Length > 0)
+            {
+                var update = Ghost(_updatingGroups.Contains(groupId) ? "Updating…" : "Update group", () => _ = RefreshGroupAsync(groupId, name));
+                update.IsEnabled = !_updatingGroups.Contains(groupId);
+                update.Tag = groupId;
+                update.Margin = new Thickness(0, 0, 8, 8);
+                Avalonia.Automation.AutomationProperties.SetName(update, "Update group " + name);
+                actions.Children.Add(update);
+            }
+            var ping = Ghost("Ping group", () => _ = TestGroupAsync(groupId));
+            ping.IsEnabled = _testCts is null;
+            ping.Tag = groupId;
+            ping.Margin = new Thickness(0, 0, 0, 8);
+            Avalonia.Automation.AutomationProperties.SetName(ping, "Ping group " + name);
+            actions.Children.Add(ping);
+            groupPanel.Children.Add(actions);
             if (!collapsed)
             {
                 foreach (var p in group)
@@ -269,7 +295,7 @@ public sealed class ServersPage(Shell shell) : Page(shell)
     private Border ServerRow(ProxyProfile p, bool nex, bool isDefault, bool active)
     {
         var h = S.Health.Snapshot(p.Id);
-        var testing = _testCts is not null && h.LastTestedUtc is null;
+        var testing = _testingIds.Contains(p.Id);
         var latency = h.Label switch
         {
             HealthLabel.Unknown => testing ? "Testing…" : "—",
@@ -442,6 +468,30 @@ public sealed class ServersPage(Shell shell) : Page(shell)
         }
     });
 
+    private async Task RefreshGroupAsync(string id, string name)
+    {
+        if (!_updatingGroups.Add(id)) { return; }
+        Render();
+        try
+        {
+            var report = await S.SubscriptionService.RefreshAsync(id, Shell.Lifetime.Token);
+            Shell.Toast(name, report.Succeeded
+                ? $"Updated: {report.Added} new, {report.Changed} changed, {report.Removed} removed."
+                : "Update failed — " + Security.SecretRedactor.Redact(report.Error ?? "Unknown error") + ". Existing servers were kept.", warning: !report.Succeeded);
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Shell.Toast(name, Security.SecretRedactor.Redact(ex.Message), warning: true);
+        }
+        finally { _updatingGroups.Remove(id); Render(); }
+    }
+
+    private Task TestGroupAsync(string id) => _testCts is null
+        ? TestAsync(_all.Where(p => (p.Origin.SubscriptionId ?? string.Empty) == id).ToList())
+        : Task.CompletedTask;
+
     private async Task TestVisibleAsync()
     {
         if (_testCts is not null)
@@ -450,18 +500,24 @@ public sealed class ServersPage(Shell shell) : Page(shell)
             return;
         }
 
-        var visible = Visible();
+        await TestAsync(Visible());
+    }
+
+    private async Task TestAsync(List<ProxyProfile> visible)
+    {
         if (visible.Count == 0)
         {
             return;
         }
 
         _testCts = CancellationTokenSource.CreateLinkedTokenSource(Shell.Lifetime.Token);
+        _testingIds.UnionWith(visible.Select(p => p.Id));
         _testButton!.Content = "Cancel";
         _testOrb.IsVisible = true;
+        Render();
         try
         {
-            await Task.Run(() => S.Health.TestAsync(visible, new ProbeRequestOptions { Force = true }, _testCts.Token));
+            await Task.Run(() => _probeServers(visible, _testCts.Token));
         }
         catch (OperationCanceledException)
         {
@@ -474,6 +530,7 @@ public sealed class ServersPage(Shell shell) : Page(shell)
         {
             _testCts.Dispose();
             _testCts = null;
+            _testingIds.Clear();
             _testButton.Content = "Test visible";
             _testOrb.IsVisible = false;
             Render();

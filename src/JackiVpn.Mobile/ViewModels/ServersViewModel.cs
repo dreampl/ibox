@@ -82,9 +82,9 @@ public sealed partial class ServerItem : ObservableObject
     public Color LatencyColor => Health.Label switch
     {
         HealthLabel.Unknown => Color.FromArgb("#6B7280"),
-        HealthLabel.Failed => Color.FromArgb("#EF4444"),
-        _ when Health.MedianLatencyMs is < 800 => Color.FromArgb("#22C55E"),
-        _ when Health.MedianLatencyMs is < 1800 => Color.FromArgb("#F59E0B"),
+        HealthLabel.Failed => Controls.Rtl.Res("Danger"),
+        _ when Health.MedianLatencyMs is < 800 => Controls.Rtl.Res("Teal"),
+        _ when Health.MedianLatencyMs is < 1800 => Controls.Rtl.Res("Warn"),
         _ => Color.FromArgb("#F97316"),
     };
 
@@ -135,6 +135,8 @@ public sealed class ServerGroup(string name, bool official, bool nex, IReadOnlyL
     private readonly IReadOnlyList<ServerItem> _all = items;
     private bool _isExpanded = true;
 
+    public string? SubscriptionId { get; } = items.FirstOrDefault()?.Profile.Origin.SubscriptionId;
+
     public string Name { get; } = name;
 
     public bool IsOfficial { get; } = official;
@@ -169,6 +171,9 @@ public sealed partial class ServersViewModel : ObservableObject
     [ObservableProperty] private bool _isRefreshing;
     [ObservableProperty] private string _summary = string.Empty;
     [ObservableProperty] private string? _message;
+
+    public bool HasMessage=>!string.IsNullOrWhiteSpace(Message);
+    partial void OnMessageChanged(string? value)=>OnPropertyChanged(nameof(HasMessage));
 
     public ServersViewModel(MobileServices services)
     {
@@ -308,9 +313,9 @@ public sealed partial class ServersViewModel : ObservableObject
         // Keep each group's open/closed state across refreshes.
         var collapsed = Groups.Where(g => !g.IsExpanded).Select(g => g.Name).ToHashSet(StringComparer.Ordinal);
         var groups = new List<ServerGroup>();
-        foreach (var g in list.GroupBy(i => i.Group).OrderByDescending(g => g.Any(i => i.IsOfficial)).ThenBy(g => g.Key == "Manual").ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var g in list.GroupBy(i => new { i.Group, i.Profile.Origin.SubscriptionId }).OrderByDescending(g => g.Any(i => i.IsOfficial)).ThenBy(g => g.Key.Group == "Manual").ThenBy(g => g.Key.Group, StringComparer.CurrentCultureIgnoreCase))
         {
-            var group = new ServerGroup(g.Key == "Manual" ? Localization.L.Get("Srv_Manual") : g.Key, g.Any(i => i.IsOfficial), g.Any(i => i.IsNex), g.ToList());
+            var group = new ServerGroup(g.Key.Group == "Manual" ? Localization.L.Get("Srv_Manual") : g.Key.Group, g.Any(i => i.IsOfficial), g.Any(i => i.IsNex), g.ToList());
             if (collapsed.Contains(group.Name))
             {
                 group.Toggle();
@@ -347,6 +352,29 @@ public sealed partial class ServersViewModel : ObservableObject
             IsRefreshing = false;
             OnPropertyChanged(nameof(IsEmpty));
         }
+    }
+
+    [RelayCommand]
+    private async Task RefreshGroupAsync(ServerGroup? group)
+    {
+        if(group?.SubscriptionId is not {} id) { return; }
+        try { Message=Localization.L.IsPersian?"در حال به‌روزرسانی گروه…":"Updating group…";var report=await _s.SubscriptionService.RefreshAsync(id,_s.Lifetime);await LoadAsync(force:true);Message=report.Succeeded?(Localization.L.IsPersian?"گروه به‌روز شد.":"Group updated."):report.Error; }
+        catch(Exception ex) when(ex is SubscriptionException or Subscriptions.Fetching.FetchException or InvalidOperationException) { Message=SecretRedactor.Redact(ex.Message); }
+    }
+
+    [RelayCommand]
+    private async Task TestGroupAsync(ServerGroup? group)
+    {
+        if(group is null || IsTesting) { return; }
+        IsTesting=true;
+        try
+        {
+            var profiles=group.SubscriptionId is {} id ? await _s.Profiles.GetBySubscriptionAsync(id,_s.Lifetime) : _all.Where(x=>x.Profile.Origin.SubscriptionId is null).Select(x=>x.Profile).ToList();
+            await Task.Run(()=>_s.Health.TestAsync(profiles,new ProbeRequestOptions { Force=true },_s.Lifetime));
+            Message=Localization.L.IsPersian?"پینگ گروه تمام شد.":"Group test finished.";
+        }
+        catch(OperationCanceledException) { }
+        finally { IsTesting=false;ApplyView(); }
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]

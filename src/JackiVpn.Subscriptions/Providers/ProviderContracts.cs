@@ -18,6 +18,8 @@ public sealed record SubscriptionFetchRequest
     /// <summary>The real subscription URL. Secret — never log; use <see cref="Security.SecretRedactor.MaskUrl"/>.</summary>
     public required string Url { get; init; }
 
+    public bool RequireDeviceAdmission { get; init; }
+
     public string? ETag { get; init; }
     public string? LastModified { get; init; }
     public string? PreviousContentHash { get; init; }

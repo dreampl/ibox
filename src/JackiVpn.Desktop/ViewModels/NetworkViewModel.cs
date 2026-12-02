@@ -33,6 +33,7 @@ public sealed partial class NetworkViewModel : SettingsPageViewModel
         : base(services.Settings)
     {
         _s = services;
+        services.ClaudeGuard.Changed+=(_,_)=>System.Windows.Application.Current?.Dispatcher.BeginInvoke(()=>OnPropertyChanged(nameof(ClaudeGuardStatus)));
         _dialogs = dialogs;
     }
 
@@ -67,6 +68,13 @@ public sealed partial class NetworkViewModel : SettingsPageViewModel
         get => S.Ipv6;
         set => Set(s => s with { Ipv6 = value });
     }
+
+    public bool ClaudeGuardEnabled
+    {
+        get=>S.KillSwitch.ClaudeOfflineBlock;
+        set=>Set(s=>s with { KillSwitch=s.KillSwitch with { ClaudeOfflineBlock=value } });
+    }
+    public string ClaudeGuardStatus=>_s.ClaudeGuard.Status;
 
     public bool KillSwitch
     {

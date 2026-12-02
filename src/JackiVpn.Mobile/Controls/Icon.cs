@@ -10,6 +10,7 @@ public sealed class Icon : ContentView
 {
     private static readonly Dictionary<string, string> Paths = new(StringComparer.Ordinal)
     {
+        ["sun"] = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
         ["home"] = "M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z",
         ["servers"] = "M4 4.5h16v6H4z M4 13.5h16v6H4z M8 7.5h.01 M8 16.5h.01",
         ["layers"] = "M12 3 3 7.5 12 12 21 7.5z M3 12 12 16.5 21 12 M3 16.5 12 21 21 16.5",

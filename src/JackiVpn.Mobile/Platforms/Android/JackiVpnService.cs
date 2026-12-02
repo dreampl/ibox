@@ -156,7 +156,25 @@ public sealed class JackiVpnService : VpnService
         return StartCommandResult.Sticky;
     }
 
-    /// <summary>Creates (or reuses) the TUN and (re)starts tun2socks towards the given SOCKS port.</summary>
+    private bool _claudeCaptured;
+    public bool CapturesClaude { get { lock(_gate) { return _tun is not null && (ClaudeHolding || _claudeCaptured); } } }
+
+    public bool ClaudeHolding { get; private set; }
+    public void HoldClaude()
+    {
+        lock(_gate)
+        {
+            if(ClaudeHolding && _tun is not null) { return; }
+            var next=new Builder(this).SetSession("IBOX · Claude protection")!.SetMtu(1500)!
+                .AddAddress(TunIpv4,30)!.AddRoute("0.0.0.0",0)!.AddAddress(TunIpv6,126)!.AddRoute("::",0)!
+                .AddDnsServer(TunDns)!.AddAllowedApplication(AndroidClaudeGuard.Package)!.SetBlocking(false)!.Establish()
+                ??throw new InvalidOperationException("Android did not establish Claude protection.");
+            CloseTunnelLocked();_tun=next;ClaudeHolding=true;
+            UpdateNotification("Claude protection ON","Claude has no internet access while IBOX is disconnected.");
+        }
+    }
+
+    /// <summary>Creates or reuses the TUN and restarts tun2socks toward the selected SOCKS port.</summary>
     public void OpenTunnel(TunnelOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -176,7 +194,6 @@ public sealed class JackiVpnService : VpnService
                 return;
             }
 
-            CloseTunnelLocked();
             var builder = new Builder(this)
                 .SetSession("IBOX")!
                 .SetMtu(options.Mtu)!
@@ -189,7 +206,7 @@ public sealed class JackiVpnService : VpnService
                 .AddRoute("::", 0)!
                 .SetBlocking(false)!
                 .SetMetered(false)!;
-            ApplyPerAppRouting(builder, options);
+            var capturesClaude=ApplyPerAppRouting(builder, options);
             if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
             {
                 // The link to a car (wireless Android Auto runs over Wi-Fi Direct, 192.168.49.x; wired and others over
@@ -203,7 +220,8 @@ public sealed class JackiVpnService : VpnService
                 }
             }
 
-            _tun = builder.Establish() ?? throw new InvalidOperationException("Android refused to create the VPN interface (VPN permission missing?).");
+            var established = builder.Establish() ?? throw new InvalidOperationException("Android refused to create the VPN interface (VPN permission missing?).");
+            CloseTunnelLocked();_tun=established;ClaudeHolding=false;_claudeCaptured=capturesClaude;
             StartHev(options);
             _options = options;
         }
@@ -222,19 +240,23 @@ public sealed class JackiVpnService : VpnService
         "com.google.android.apps.auto.carservice",
     ];
 
-    private void ApplyPerAppRouting(Builder builder, TunnelOptions options)
+    private bool ApplyPerAppRouting(Builder builder, TunnelOptions options)
     {
         var own = PackageName!;
         var packages = options.SplitPackages.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(p => p != own).ToArray();
+        if(MobileServices.Instance?.Settings.Current.KillSwitch.ClaudeOfflineBlock==true)
+        {
+            packages=options.SplitMode==SplitTunnelMode.OnlySelected ? packages.Append(AndroidClaudeGuard.Package).Distinct(StringComparer.Ordinal).ToArray() : packages.Where(p=>p!=AndroidClaudeGuard.Package).ToArray();
+        }
         if (options.SplitMode == SplitTunnelMode.OnlySelected)
         {
-            var allowed = 0;
+            var allowed = 0;var claudeAllowed=false;
             foreach (var p in packages)
             {
                 try
                 {
                     builder.AddAllowedApplication(p);
-                    allowed++;
+                    allowed++;if(p==AndroidClaudeGuard.Package) { claudeAllowed=true; }
                 }
                 catch (PackageManager.NameNotFoundException)
                 {
@@ -244,7 +266,7 @@ public sealed class JackiVpnService : VpnService
 
             if (allowed > 0)
             {
-                return;
+                return claudeAllowed;
             }
 
             MobileServices.Instance?.Logger.LogWarning("Per-app VPN: none of the selected apps is installed; routing all apps instead.");
@@ -280,6 +302,7 @@ public sealed class JackiVpnService : VpnService
                 }
             }
         }
+        return options.SplitMode!=SplitTunnelMode.ExcludeSelected || !packages.Contains(AndroidClaudeGuard.Package,StringComparer.Ordinal);
     }
 
     private void StartHev(TunnelOptions options)
@@ -303,6 +326,7 @@ public sealed class JackiVpnService : VpnService
 
     private void CloseTunnelLocked()
     {
+        ClaudeHolding=false;
         try
         {
             if (HevTunnel.IsRunning())

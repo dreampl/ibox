@@ -7,6 +7,12 @@ internal sealed class SetupTile : Grid
 {
     public Button Native { get; }
     public SetupGlyph Glyph { get; }
+    public void SetSelected(bool selected)
+    {
+        Native.Background=new SolidColorBrush(Rtl.Res(selected?"PrimarySoft":"Surface2"));
+        Native.BorderColor=Rtl.Res("Primary2");Native.BorderWidth=selected?2:0;
+        SemanticProperties.SetDescription(Native,(Native.Text??"")+(selected?" · selected":""));
+    }
     public SetupTile(Button button, string label, bool reduced)
     {
         Native=button; HeightRequest=100; MinimumHeightRequest=72;

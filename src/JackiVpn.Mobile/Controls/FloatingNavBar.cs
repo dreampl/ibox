@@ -12,9 +12,9 @@ public sealed class FloatingNavBar : ContentView
 {
     private const double BarHeight = 64;
     private const double Inset = 6;
-    private static readonly Color ActiveInk = Color.FromArgb("#0E1626");
-    private static readonly Color IdleInk = Color.FromArgb("#97A0B3");
-    private static readonly Color Capsule = Color.FromArgb("#F3F5FA");
+    private static Color ActiveInk => Rtl.Res("Text");
+    private static Color IdleInk => Rtl.Res("Text2");
+    private static Color Capsule => Rtl.Res("Text").Red<0.5f?Color.FromArgb("#E4EDFF"):Rtl.Res("Surface3");
 
     private readonly (string Icon, string LabelKey)[] _tabs = [("home", "Nav_Home"), ("servers", "Nav_Servers"), ("layers", "Nav_Subscriptions"), ("sliders", "Nav_Settings")];
     private readonly AbsoluteLayout _track = new() { FlowDirection = FlowDirection.LeftToRight };
@@ -22,6 +22,7 @@ public sealed class FloatingNavBar : ContentView
     private readonly IndicatorDrawable _indicator = new();
     private readonly List<Tab> _items = [];
     private readonly Grid _fab;
+    private readonly Border _barSurface;
     private readonly Icon _plus;
     private readonly Spring _left;
     private readonly Spring _right;
@@ -102,18 +103,12 @@ public sealed class FloatingNavBar : ContentView
         _track.GestureRecognizers.Add(tap);
         _track.SizeChanged += (_, _) => Layout(animate: _laidOut);
 
-        // Frosted glass under the tabs (live blur of the content, Android 12+), with a translucent midnight tint.
+        _barSurface=new Border { StrokeShape=new RoundRectangle { CornerRadius=32 },StrokeThickness=0,Background=new SolidColorBrush(Rtl.Res("Surface")) };
         var glass = new Grid
         {
             Children =
             {
-                new Border
-                {
-                    StrokeShape = new RoundRectangle { CornerRadius = 32 },
-                    StrokeThickness = 1,
-                    Stroke = (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["GlassRim"],
-                    BackgroundColor = Color.FromArgb("#101521"),
-                },
+                _barSurface,
                 _track,
             },
         };
@@ -159,7 +154,7 @@ public sealed class FloatingNavBar : ContentView
         row.Add(new Grid { Children = { shadow, pill } }, 0, 0);
         row.Add(_fab, 2, 0);
         Content = row;
-        Localization.L.LanguageChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => Layout(animate: true));
+        Localization.L.LanguageChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => { for(var i=0;i<_items.Count;i++) { _items[i].Label.Text=Localization.L.Get(_tabs[i].LabelKey); }Layout(animate:false); });
     }
 
     public event EventHandler<int>? SelectedChanged;
@@ -169,6 +164,8 @@ public sealed class FloatingNavBar : ContentView
 
     /// <summary>Kept for callers that mirror the connection (the power button now lives on Home only).</summary>
     public event EventHandler? PowerTapped;
+
+    public void RefreshAppearance() { _barSurface.Background=new SolidColorBrush(Rtl.Res("Surface"));Layout(false);_indicatorView.Invalidate(); }
 
     public int Selected => _selected;
 
@@ -243,6 +240,7 @@ public sealed class FloatingNavBar : ContentView
             var iconX = isActive ? (rtl ? start + contentWidth - 24 : start) : tab.X + ((tab.Width - 24) / 2);
             var labelX = rtl ? start : start + 34;
             tab.Icon.Color = isActive ? ActiveInk : IdleInk;
+            tab.Label.TextColor=ActiveInk;
             tab.Icon.StrokeThickness = isActive ? 2.3 : 1.8;
             Move(tab.IconX, iconX, animate);
             Move(tab.LabelX, labelX, animate && tab.Label.Opacity > 0.05);
@@ -321,7 +319,7 @@ public sealed class FloatingNavBar : ContentView
             var top = (float)Inset + squeeze;
             var height = dirtyRect.Height - (2 * (float)Inset) - (2 * squeeze);
             canvas.FillColor = Capsule;
-            canvas.SetShadow(new SizeF(0, 3), 10, Colors.Black.WithAlpha(0.28f));
+            canvas.SetShadow(new SizeF(0,1),3,Colors.Black.WithAlpha(Rtl.Res("Text").Red<0.5f?0.02f:0.12f));
             canvas.FillRoundedRectangle((float)Left, top, (float)width, height, height / 2);
         }
     }
