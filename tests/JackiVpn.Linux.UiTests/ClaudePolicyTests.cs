@@ -1,4 +1,4 @@
-using Xunit;
+﻿using Xunit;
 
 namespace JackiVpn.Linux.UiTests;
 
@@ -22,7 +22,7 @@ public sealed class ClaudePolicyTests
     [Theory]
     [InlineData("../root", "/home/review")]
     [InlineData("1000", "/home/*")]
-    [InlineData("1000", "/home/review\nprofile injected {}")] 
+    [InlineData("1000", "/home/review\nprofile injected {}")]
     public void Invalid_profile_identity_is_rejected(string uid, string home) =>
         Assert.Throws<ArgumentException>(() => LinuxClaudeGuard.BuildPolicy(uid, home, true));
 }
