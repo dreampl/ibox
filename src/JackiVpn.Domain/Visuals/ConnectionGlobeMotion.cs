@@ -24,6 +24,7 @@ public sealed class ConnectionGlobeMotion
     public ConnectionGlobeFrame Sample(long now, bool reduced = false)
     {
         var seconds = Math.Max(0, now - _started) / 1000d;
+        if(State==ConnectionGlobeState.Connecting) seconds=Math.Min(seconds,4);
         var t = reduced ? 1 : Math.Clamp(seconds / (State == ConnectionGlobeState.Connected ? 3.4 : 2.2), 0, 1);
         var ease = t * t * t * (t * (t * 6 - 15) + 10);
         if (State == ConnectionGlobeState.Connecting && !reduced)
@@ -42,6 +43,8 @@ public sealed class ConnectionGlobeMotion
         return new(_from.Latitude + (latitude - _from.Latitude) * ease, _from.Longitude + delta * ease,
             _from.Zoom + (zoom - _from.Zoom) * ease, _from.Glow + (glow - _from.Glow) * ease, ease);
     }
+
+    public bool NeedsFrames(long now)=>now-_started<(State==ConnectionGlobeState.Connecting?4000:State==ConnectionGlobeState.Connected?ArrivalMilliseconds+2100:2200);
 
     public bool IsTransitioning(long now) => now - _started < (State == ConnectionGlobeState.Connected ? ArrivalMilliseconds : 2200);
 }

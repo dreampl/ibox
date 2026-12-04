@@ -24,7 +24,7 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
     {
         Drawable = this; InputTransparent = true; FlowDirection = FlowDirection.LeftToRight;
         _timer = Dispatcher.CreateTimer();
-        _timer.Tick += (_, _) => { if(Motion.Reduced) {UpdateTimer();} Invalidate(); };
+        _timer.Tick += (_, _) => { if(Motion.Reduced || !_motion.NeedsFrames(Environment.TickCount64)) {UpdateTimer();} Invalidate(); };
         Loaded += (_, _) => { _loaded = true; if(Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null); PowerButton.VisibilityChanged += Visibility; UpdateTimer(); };
         Unloaded += (_, _) => { _loaded = false; PowerButton.VisibilityChanged -= Visibility; _timer.Stop(); ReleaseTexture(); };
     }
@@ -54,10 +54,10 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
     }
     private void UpdateTimer()
     {
-        var interval=TimeSpan.FromMilliseconds(Motion.Enhanced ? 33 : 66);
+        var interval=TimeSpan.FromMilliseconds(Motion.Enhanced ? 50 : 100);
         if(_timer.Interval!=interval) _timer.Interval=interval;
         if (_loaded && _active && PowerButton.AppVisible && !Motion.Reduced &&
-            (_motion.State != ConnectionGlobeState.Idle || _motion.IsTransitioning(Environment.TickCount64))) _timer.Start();
+            _motion.NeedsFrames(Environment.TickCount64)) _timer.Start();
         else _timer.Stop();
     }
     public void Draw(ICanvas canvas, RectF rect)

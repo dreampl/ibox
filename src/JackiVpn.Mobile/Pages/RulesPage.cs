@@ -126,7 +126,7 @@ public sealed class RulesPage : ContentPage
             return;
         }
 
-        var values = await DisplayPromptAsync(L.Get("Rules_Values"), L.Get(Types.First(t => t.Type == type).Key), L.Get("Ok"), L.Get("Cancel"),
+        var values = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Rules_Values"), L.Get(Types.First(t => t.Type == type).Key), L.Get("Ok"), L.Get("Cancel"),
             initialValue: first?.Type == type ? string.Join(", ", first.Values) : string.Empty);
         if (string.IsNullOrWhiteSpace(values))
         {
@@ -143,7 +143,7 @@ public sealed class RulesPage : ContentPage
         }
 
         var parsed = values.Split([',', '،', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        var name = await DisplayPromptAsync(L.Get("Rules_Name"), null, L.Get("Ok"), L.Get("Cancel"), initialValue: original?.Name ?? parsed[0]);
+        var name = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Rules_Name"), null, L.Get("Ok"), L.Get("Cancel"), initialValue: original?.Name ?? parsed[0]);
         if (string.IsNullOrWhiteSpace(name))
         {
             return;

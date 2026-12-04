@@ -6,6 +6,7 @@
     <RootNamespace>JackiVpn.Mobile</RootNamespace>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
+    <DefineConstants Condition="'$(IboxVisualProfile)' == 'Lightweight'">$(DefineConstants);IBOX_ANIMATION_FREE</DefineConstants>
     <DefineConstants Condition="'$(IboxVisualProfile)' == 'Enhanced'">$(DefineConstants);IBOX_ENHANCED</DefineConstants>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
@@ -93,6 +94,9 @@
     <AndroidSigningKeyPass>file:$(JackiSigningPasswordFile)</AndroidSigningKeyPass>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(IboxReviewQa)' == 'true' and '$(Configuration)' == 'Debug' and '$(ApplicationId)' == 'com.jacki.vpn.review'">
+    <Compile Include="..\..\tests\JackiVpn.Mobile.Review\MobileLiveReview.cs" Link="Review\MobileLiveReview.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(IboxLoginTunnelEndpoint)' != ''">
     <AssemblyMetadata Include="IboxLoginTunnelEndpoint" Value="$(IboxLoginTunnelEndpoint)" />
   </ItemGroup>

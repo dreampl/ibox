@@ -87,7 +87,7 @@ internal sealed class TelegramLoginTunnel : IAsyncDisposable
                     catch(SocketException) when(attempt<39) {await Task.Delay(50,deadline.Token);}
                 }
                 var service=await JackiVpnService.EnsureStartedAsync(global::Android.App.Application.Context,TimeSpan.FromSeconds(5),deadline.Token);
-                service.OpenTunnel(new TunnelOptions(port,localUser,localPassword,1400,true,SplitTunnelMode.OnlySelected,TunnelOptions.JoinPackages(packages)) {StrictSelected=true});
+                service.OpenTunnel(new TunnelOptions(port,localUser,localPassword,1400,true,SplitTunnelMode.OnlySelected,TunnelOptions.JoinPackages(packages)) {StrictSelected=true,Metered=true});
                 service.UpdateNotification(Tx("Telegram sign-in · up to 60 seconds","ورود تلگرام · حداکثر ۶۰ ثانیه"),Tx("Temporary connection · 2 MB limit","اتصال موقت · سقف ۲ مگابایت"));
                 _=session.ExpireAsync(TimeSpan.FromSeconds(Math.Max(0,(expires-DateTimeOffset.UtcNow).TotalSeconds)));
                 status(Tx("Secure sign-in connection is on for up to one minute.","اتصال امن ورود برای حداکثر یک دقیقه روشن است."));

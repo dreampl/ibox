@@ -15,7 +15,7 @@ namespace JackiVpn.Mobile.Pages;
 /// </summary>
 public sealed class UsagePage : AnimatedPage
 {
-    private static readonly TrafficMode[] Modes = [TrafficMode.Normal, TrafficMode.Eco, TrafficMode.Gaming, TrafficMode.Work];
+    private static readonly TrafficMode[] Modes = [TrafficMode.Normal, TrafficMode.Eco, TrafficMode.Gaming, TrafficMode.Streaming, TrafficMode.Work];
 
     private readonly MobileServices _s;
     private readonly Label _used = new() { FontSize = 34, FontFamily = "OpenSansSemibold", TextColor = Rtl.Res("Text") };
@@ -40,7 +40,7 @@ public sealed class UsagePage : AnimatedPage
         _s = services;
         Title = L.Get("Usage_Title");
         Shell.SetNavBarIsVisible(this, true);
-        _modes.Items = new[] { L.Get("Mode_Auto"), L.Get("Mode_Eco"), L.Get("Mode_Gaming"), L.Get("Mode_Work") };
+        _modes.Items = new[] { L.Get("Mode_Auto"), L.Get("Mode_Eco"), L.Get("Mode_Gaming"),L.IsPersian?"استریم":"Streaming", L.Get("Mode_Work") };
         _modes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SegmentedControl.SelectedIndex) && !_changingMode)
@@ -297,7 +297,7 @@ public sealed class UsagePage : AnimatedPage
 
     private async Task<double?> Number(string title, string prompt, double current)
     {
-        var text = await DisplayPromptAsync(title, prompt, L.Get("Ok"), L.Get("Cancel"), initialValue: current.ToString("0.##", CultureInfo.InvariantCulture), keyboard: Keyboard.Numeric);
+        var text = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(title, prompt, L.Get("Ok"), L.Get("Cancel"), initialValue: current.ToString("0.##", CultureInfo.InvariantCulture), keyboard: Keyboard.Numeric);
         return double.TryParse(text?.Replace('٫', '.').Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v >= 0 && v < 1_000_000 ? v : null;
     }
 
@@ -306,7 +306,7 @@ public sealed class UsagePage : AnimatedPage
         TrafficMode.Eco => L.Get("Mode_Eco"),
         TrafficMode.Gaming => L.Get("Mode_Gaming"),
         TrafficMode.Work => L.Get("Mode_Work"),
-        TrafficMode.Streaming => "Streaming",
+        TrafficMode.Streaming => L.IsPersian?"استریم":"Streaming",
         _ => L.Get("Mode_Normal"),
     };
 

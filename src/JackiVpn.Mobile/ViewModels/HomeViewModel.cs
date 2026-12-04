@@ -15,7 +15,8 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly IDispatcherTimer _clock;
     private DateTimeOffset? _since;
     private bool _visible=true;
-    public void SetVisible(bool visible) { _visible=visible;if(visible && IsConnected) {_clock.Start();} else {_clock.Stop();} }
+    public void SetVisible(bool visible) { _visible=visible;UpdateClock(); }
+    private void UpdateClock() {if(_visible && IsConnected && Controls.PowerButton.AppVisible) _clock.Start();else _clock.Stop();}
     private double _smoothDown;
     private double _smoothUp;
 
@@ -83,7 +84,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private static string CountryLabel(string code)
     {
         if(L.IsPersian && (code switch { "NL"=>"هلند","DE"=>"آلمان","US"=>"آمریکا","GB"=>"بریتانیا","FR"=>"فرانسه","FI"=>"فنلاند","TR"=>"ترکیه","CA"=>"کانادا","AE"=>"امارات","SE"=>"سوئد","JP"=>"ژاپن","SG"=>"سنگاپور",_=>null }) is { } fa) { return fa; }
-        try { return new System.Globalization.RegionInfo(code).DisplayName; } catch(ArgumentException) { return code; }
+        try { return new System.Globalization.RegionInfo(code).EnglishName; } catch(ArgumentException) { return code; }
     }
     public async Task ConnectSmartAsync()
     {
@@ -109,6 +110,7 @@ public sealed partial class HomeViewModel : ObservableObject
         services.Ibox.SignInChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(IboxSignedIn)));
         _clock = Microsoft.Maui.Controls.Application.Current!.Dispatcher.CreateTimer();
         _clock.Interval = TimeSpan.FromSeconds(1);
+        Controls.PowerButton.VisibilityChanged+=(_,_)=>Fmt.OnUi(UpdateClock);
         _clock.Tick += (_, _) =>
         {
             Duration = _since is { } t ? Fmt.Clock(DateTimeOffset.UtcNow - t) : "00:00";
@@ -118,7 +120,7 @@ public sealed partial class HomeViewModel : ObservableObject
         services.ClaudeGuard.Changed+=(_,_)=>Fmt.OnUi(()=> { OnPropertyChanged(nameof(ClaudeProtectionOn));OnPropertyChanged(nameof(ClaudeProtectionStatus)); });
         services.Settings.Changed += (_, _) => Fmt.OnUi(() =>
         {
-            OnPropertyChanged(nameof(SmartMode));
+            OnPropertyChanged(nameof(SmartMode));OnPropertyChanged(nameof(EcoOn));OnPropertyChanged(nameof(EcoLabel));
             _ = RefreshSelectionAsync();
         });
         services.SubscriptionService.Updated += (_, _) => Fmt.OnUi(() =>
@@ -315,6 +317,17 @@ public sealed partial class HomeViewModel : ObservableObject
     partial void OnIsSpeedTestingChanged(bool value) => OnPropertyChanged(nameof(SpeedButtonText));
 
     public bool HasLocationDetail => !string.IsNullOrEmpty(LocationDetail);
+
+    public bool EcoOn=>_s.Settings.Current.Traffic.Mode==Domain.Usage.TrafficMode.Eco;
+    public string EcoLabel=>EcoOn?(L.IsPersian?"کم‌مصرف روشن":"Data saver on"):string.Empty;
+    [RelayCommand]
+    private async Task ToggleEcoAsync()
+    {
+        var mode=EcoOn?Domain.Usage.TrafficMode.Normal:Domain.Usage.TrafficMode.Eco;
+        _s.Settings.Update(s=>s with {Traffic=s.Traffic with {Mode=mode}});
+        await _s.Traffic.SettingsChangedAsync();
+        Refresh();
+    }
 
     public bool SmartMode
     {
@@ -515,7 +528,7 @@ public sealed partial class HomeViewModel : ObservableObject
                 _ => Color.FromArgb("#EF4444"),
             };
             _since = st.ConnectedSinceUtc;
-            if(_visible) {_clock.Start();}
+            UpdateClock();
             if (!wasConnected)
             {
                 _smoothDown = _smoothUp = 0;

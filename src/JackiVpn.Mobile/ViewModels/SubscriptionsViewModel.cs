@@ -314,7 +314,7 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
                 Message = L.Get(choice == "idon" ? "Sub_DeviceIdOnMsg" : "Sub_DeviceIdOffMsg");
                 break;
             case "rename":
-                var name = await Shell.Current.DisplayPromptAsync(L.Get("Act_Rename"), L.Get("Sub_NamePrompt"), L.Get("Ok"), L.Get("Cancel"), initialValue: item.Name);
+                var name = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Act_Rename"), L.Get("Sub_NamePrompt"), L.Get("Ok"), L.Get("Cancel"), initialValue: item.Name);
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     await _s.SubscriptionService.RenameAsync(item.Id, name, _s.Lifetime);

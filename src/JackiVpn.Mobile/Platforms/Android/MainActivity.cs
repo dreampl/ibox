@@ -13,9 +13,11 @@ namespace JackiVpn.Mobile;
 [IntentFilter([Intent.ActionView],Categories=[Intent.CategoryDefault,Intent.CategoryBrowsable],DataScheme=JackiVpn.Application.Account.LoginReturn.Scheme,DataHost=JackiVpn.Application.Account.LoginReturn.Host)]
 public class MainActivity : MauiAppCompatActivity
 {
+    private Android.Views.View? _statusBackdrop;
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Window?.SetSoftInputMode(Android.Views.SoftInput.AdjustResize);
         Services.Appearance.Changed+=OnAppearanceChanged;
         ApplyBars();
 
@@ -23,12 +25,24 @@ public class MainActivity : MauiAppCompatActivity
     }
 
     private void OnAppearanceChanged(object? sender,EventArgs e)=>MainThread.BeginInvokeOnMainThread(ApplyBars);
-    private void ApplyBars()
+    internal void ApplyBars()
     {
         if(Window is null) { return; }
         var light=Microsoft.Maui.Controls.Application.Current?.RequestedTheme==AppTheme.Light;
         var background=Android.Graphics.Color.ParseColor(light?"#F2F5FA":"#11151C");
         Window.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(background));
+        if(OperatingSystem.IsAndroidVersionAtLeast(35) && Window.DecorView is Android.Widget.FrameLayout decor)
+        {
+            // Android 15 draws the status bar transparently over the app window.
+            var height=AndroidX.Core.View.ViewCompat.GetRootWindowInsets(decor)?.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.StatusBars())?.Top??0;
+            if(_statusBackdrop is null)
+            {
+                _statusBackdrop=new Android.Views.View(this) {Clickable=false,Focusable=false,ImportantForAccessibility=Android.Views.ImportantForAccessibility.No};
+                decor.AddView(_statusBackdrop);
+            }
+            _statusBackdrop.LayoutParameters=new Android.Widget.FrameLayout.LayoutParams(Android.Views.ViewGroup.LayoutParams.MatchParent,height) {Gravity=Android.Views.GravityFlags.Top};
+            _statusBackdrop.SetBackgroundColor(background);_statusBackdrop.BringToFront();
+        }
         if(!OperatingSystem.IsAndroidVersionAtLeast(35))
         {
             var color=Android.Graphics.Color.ParseColor(light?"#F2F5FA":"#11151C");
@@ -40,7 +54,13 @@ public class MainActivity : MauiAppCompatActivity
     }
     protected override void OnDestroy()
     {
+        if(_statusBackdrop?.Parent is Android.Views.ViewGroup parent)parent.RemoveView(_statusBackdrop);
+        _statusBackdrop?.Dispose();_statusBackdrop=null;
         Services.Appearance.Changed-=OnAppearanceChanged; base.OnDestroy();
+    }
+    public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);Window?.DecorView.Post(ApplyBars);
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -86,6 +106,7 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnResume()
     {
         base.OnResume();
+        ApplyBars();
         Services.MobileServices.Instance?.SetForeground(true);
         Sync()?.SetForeground(true);
     }

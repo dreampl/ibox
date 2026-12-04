@@ -30,7 +30,7 @@ public sealed class FloatingNavBar : ContentView
         for(var i=0;i<_tabs.Length;i++)
         {
             var icon=new Icon { Name=_tabs[i].Icon,Size=23,WidthRequest=26,HeightRequest=26,HorizontalOptions=LayoutOptions.Center,InputTransparent=true };
-            var label=new Label { FontSize=10.5,FontFamily="OpenSansSemibold",HorizontalTextAlignment=TextAlignment.Center,MaxLines=1,InputTransparent=true };
+            var label=new Label { FontSize=10.5,FontFamily="OpenSansSemibold",HorizontalTextAlignment=TextAlignment.Center,MaxLines=1,LineBreakMode=LineBreakMode.TailTruncation,InputTransparent=true };
             label.SetBinding(Label.TextProperty,new Binding($"[{_tabs[i].Key}]",source:L.Instance));
             var hit=new Border { StrokeShape=new RoundRectangle { CornerRadius=25 },StrokeThickness=0,Padding=new Thickness(1,4),
                 Content=new VerticalStackLayout { Spacing=3,VerticalOptions=LayoutOptions.Center,InputTransparent=true,Children={icon,label} } };

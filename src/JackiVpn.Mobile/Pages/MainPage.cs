@@ -30,6 +30,9 @@ public sealed class MainPage : ContentPage
     private bool _rebuildPending;
     private bool _rebuildQueued;
     private Task? _preparing;
+    private readonly TaskCompletionSource _ready=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public Task Ready=>_ready.Task;
+    public async Task RevealEntryAsync() {await Ready;if(_views[_current] is HomeView home)await home.EnterSectionsAsync();else if(_views[_current] is {} view)await Motion.EnterAsync(view);}
 
     public MainPage(IServiceProvider services)
     {
@@ -58,25 +61,36 @@ public sealed class MainPage : ContentPage
         var releaseChip=new Button { Text="↑ IBOX",FontSize=12,CornerRadius=16,HeightRequest=34,Padding=new Thickness(14,0),HorizontalOptions=LayoutOptions.End,VerticalOptions=LayoutOptions.Start,Margin=new Thickness(12,4),BackgroundColor=Rtl.Res("Surface2"),TextColor=Rtl.Res("Text"),IsVisible=false };
         var app=Resolve<Services.MobileServices>();
         _music=new MusicOverlay(app);
-        app.Updates.Changed += (_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ releaseChip.IsVisible=app.Updates.ShouldOffer; releaseChip.Text="↑ IBOX "+app.Updates.Available?.VersionText+" · "+(L.IsPersian?"تازه‌ها":"What's new"); });
+        EventHandler updatesChanged=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ releaseChip.IsVisible=app.Updates.ShouldOffer; releaseChip.Text="↑ IBOX "+app.Updates.Available?.VersionText+" · "+(L.IsPersian?"تازه‌ها":"What's new"); });
         releaseChip.Clicked+=async(_,_)=>await Navigation.PushModalAsync(new NavigationPage(new ReleasePage(app,Resolve<SettingsViewModel>())));
-        Services.Appearance.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; _nav.RefreshAppearance(); Rebuild(); });
+        EventHandler appearanceChanged=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; _nav.RefreshAppearance(); Rebuild(); });
         Content = new Grid { Children = { _host, floor, _nav, releaseChip, _sheet, _focus, _music } };
         _nav.SelectedChanged += (_, i) => _ = ShowAsync(i);
         _nav.AddTapped += (_, _) => _ = AddAsync();
-        if (_services.GetService(typeof(ServersViewModel)) is ServersViewModel servers)
+        var servers=Resolve<ServersViewModel>();
+        EventHandler navigated=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>_nav.Select(0,raise:true));
+        EventHandler languageChanged=(_,_)=>MainThread.BeginInvokeOnMainThread(Rebuild);
+        var subscribed=false;
+        Unloaded+=(_,_)=>
         {
-            servers.Navigated += (_, _) => MainThread.BeginInvokeOnMainThread(() => _nav.Select(0, raise: true));
-        }
-
-        L.LanguageChanged += (_, _) => MainThread.BeginInvokeOnMainThread(Rebuild);
+            if(!subscribed)return;subscribed=false;
+            app.Updates.Changed-=updatesChanged;Services.Appearance.Changed-=appearanceChanged;
+            servers.Navigated-=navigated;L.LanguageChanged-=languageChanged;
+        };
         Loaded += async (_, _) =>
         {
+            if(!subscribed)
+            {
+                subscribed=true;app.Updates.Changed+=updatesChanged;Services.Appearance.Changed+=appearanceChanged;
+                servers.Navigated+=navigated;L.LanguageChanged+=languageChanged;
+                updatesChanged(this,EventArgs.Empty);
+            }
             if (_current < 0)
             {
-                _ = ShowAsync(0);
+                await ShowAsync(0);
             }
 
+            _ready.TrySetResult();
             var homeVm = Resolve<HomeViewModel>();
             _nav.SetPower(homeVm.PowerVisual, homeVm.AccentGradient, homeVm.AccentColor);
 
@@ -168,7 +182,7 @@ public sealed class MainPage : ContentPage
     private Task PrepareTabsAsync()=>_preparing??=PrepareCoreAsync();
     private async Task PrepareCoreAsync()
     {
-        _nav.IsEnabled=false;
+
         try
         {
             for(var i=0;i<_views.Length;i++)
@@ -176,6 +190,7 @@ public sealed class MainPage : ContentPage
                 var view=_views[i]??=Create(i);
                 if(!_host.Children.Contains(view)) { _host.Children.Add(view); }
                 SetTabState(view,i==_current);
+                await Task.Delay(100);
             }
             await Task.Yield();
             await Task.WhenAll(Enumerable.Range(0,_views.Length).Select(RefreshAsync));
@@ -184,7 +199,7 @@ public sealed class MainPage : ContentPage
         finally
         {
             for(var i=0;i<_views.Length;i++) { if(_views[i] is { } view) { SetTabState(view,i==_current); } }
-            _nav.IsEnabled=true;
+
         }
     }
 
@@ -308,7 +323,7 @@ public sealed class MainPage : ContentPage
 
                 break;
             case "link":
-                text = await DisplayPromptAsync(L.Get("Add_Link"), L.Get("Srv_ImportPrompt"), L.Get("Srv_Import"), L.Get("Cancel"), maxLength: 1_000_000);
+                text = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Add_Link"), L.Get("Srv_ImportPrompt"), L.Get("Srv_Import"), L.Get("Cancel"), maxLength: 1_000_000, keyboard:Keyboard.Url);
                 break;
         }
 

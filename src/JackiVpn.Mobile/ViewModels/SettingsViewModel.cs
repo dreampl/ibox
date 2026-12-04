@@ -111,10 +111,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     public string ThemeValue => S.Ui.Theme switch { Domain.Settings.AppTheme.Light=>L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.System=>L.Get("Set_ThemeSystem"),_=>L.Get("Set_ThemeDark") };
-    public string VisualProfileValue => L.Get(S.Ui.ReduceMotion ? "Visual_Reduced" : (S.Ui.MobileVisualProfile ?? Motion.DefaultProfile) == "enhanced" ? "Visual_Enhanced" : "Visual_Lightweight");
+    public string VisualProfileValue => Motion.AnimationFreeBuild?(L.IsPersian?"نسخهٔ بدون انیمیشن":"Animation-free edition"):L.Get(S.Ui.ReduceMotion ? "Visual_Reduced" : (S.Ui.MobileVisualProfile ?? Motion.DefaultProfile) == "enhanced" ? "Visual_Enhanced" : "Visual_Lightweight");
     [RelayCommand]
     private async Task ChooseVisualProfileAsync()
     {
+        if(Motion.AnimationFreeBuild) {await Shell.Current.DisplayAlertAsync(L.Get("Visual_Title"),L.IsPersian?"این خروجی بدون انیمیشن است؛ برای جلوه‌های متحرک نسخهٔ Enhanced را نصب کن.":"This edition has no animations. Install Enhanced for animated effects.",L.Get("Ok"));return;}
         var current = S.Ui.ReduceMotion ? "reduced" : S.Ui.MobileVisualProfile ?? Motion.DefaultProfile;
         var profile = await Sheets.PickAsync(L.Get("Visual_Title"),
             [new(L.Get("Visual_Lightweight"),"lightweight",L.Get("Visual_LightHint"),"eco"),new(L.Get("Visual_Enhanced"),"enhanced",L.Get("Visual_RichHint"),"sparkle"),new(L.Get("Visual_Reduced"),"reduced",null,"sun")],current);
@@ -501,7 +502,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportAccountAsync()
     {
-        var password = await Shell.Current.DisplayPromptAsync(L.Get("Set_Export"), L.Get("Acc_Password"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
+        var password = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Set_Export"), L.Get("Acc_Password"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
         if (password is null)
         {
             return;
@@ -535,7 +536,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             bytes = ms.ToArray();
         }
 
-        var password = await Shell.Current.DisplayPromptAsync(L.Get("Set_Import"), L.Get("Acc_PasswordOpen"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
+        var password = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Set_Import"), L.Get("Acc_PasswordOpen"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
         if (string.IsNullOrEmpty(password))
         {
             return;

@@ -495,7 +495,7 @@ public sealed partial class ServersViewModel : ObservableObject
                 await FavoriteAsync(item);
                 break;
             case "rename":
-                var name = await Shell.Current.DisplayPromptAsync(Localization.L.Get("Act_Rename"), Localization.L.Get("Srv_RenamePrompt"), Localization.L.Get("Ok"), Localization.L.Get("Cancel"), initialValue: item.Name);
+                var name = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(Localization.L.Get("Act_Rename"), Localization.L.Get("Srv_RenamePrompt"), Localization.L.Get("Ok"), Localization.L.Get("Cancel"), initialValue: item.Name);
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     item.Profile = await _s.ProfileService.RenameAsync(item.Id, name, _s.Lifetime);
@@ -518,11 +518,7 @@ public sealed partial class ServersViewModel : ObservableObject
     [RelayCommand]
     private async Task ImportAsync()
     {
-        var text = Clipboard.Default.HasText ? await Clipboard.Default.GetTextAsync() : null;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            text = await Shell.Current.DisplayPromptAsync(Localization.L.Get("Srv_Import"), Localization.L.Get("Srv_ImportPrompt"), Localization.L.Get("Srv_Import"), Localization.L.Get("Cancel"), maxLength: 1_000_000);
-        }
+        var text=await Controls.Sheets.PromptAsync(Localization.L.Get("Srv_Import"),Localization.L.Get("Srv_ImportPrompt"),Localization.L.Get("Srv_Import"),Localization.L.Get("Cancel"),maxLength:1_000_000,keyboard:Keyboard.Url);
 
         if (!string.IsNullOrWhiteSpace(text))
         {

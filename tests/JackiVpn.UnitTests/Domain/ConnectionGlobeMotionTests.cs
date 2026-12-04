@@ -74,4 +74,18 @@ public sealed class ConnectionGlobeMotionTests
         motion.SetState(ConnectionGlobeState.Connected, country, 1000);
         motion.Target.Should().BeNull();
     }
+    [Fact]
+    public void Long_waits_stop_camera_work_but_a_late_success_still_arrives_smoothly()
+    {
+        var motion=new ConnectionGlobeMotion();
+        motion.SetState(ConnectionGlobeState.Connecting,null,1000);
+        motion.NeedsFrames(6000).Should().BeFalse();
+        motion.Sample(6000).Should().Be(motion.Sample(60000));
+        var stopped=motion.Sample(60000);
+        motion.SetState(ConnectionGlobeState.Connected,"NL",60000);
+        motion.Sample(60000).Longitude.Should().Be(stopped.Longitude);
+        motion.NeedsFrames(60000).Should().BeTrue();
+        motion.NeedsFrames(67000).Should().BeFalse();
+    }
+
 }

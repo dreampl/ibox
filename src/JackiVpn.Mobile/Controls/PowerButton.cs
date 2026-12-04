@@ -4,18 +4,20 @@ public enum PowerVisual { Idle,Busy,Connected }
 
 public sealed class PowerButton : ContentView,IDrawable
 {
-    private sealed class Aura : IDrawable
+    private sealed class Aura(PowerButton owner) : IDrawable
     {
-        public void Draw(ICanvas canvas,RectF rect)=>GlobeBackdrop.DrawGlow(canvas,rect.Center.X,rect.Center.Y,Math.Min(rect.Width,rect.Height)*.5f,Color.FromArgb("#3BAAFF").WithAlpha(.35f));
+        public void Draw(ICanvas canvas,RectF rect)=>GlobeBackdrop.DrawGlow(canvas,rect.Center.X,rect.Center.Y,Math.Min(rect.Width,rect.Height)*.5f,owner._shadow.WithAlpha(.35f));
     }
-    private readonly GraphicsView _halo=new() {InputTransparent=true,Drawable=new Aura()};
+    private readonly GraphicsView _halo=new() {InputTransparent=true};
     private global::Android.Animation.ObjectAnimator? _pulse;
     private readonly GraphicsView _canvas=new() { InputTransparent=true };
     private readonly IDispatcherTimer _timer;
-    private bool _active=true,_loaded;
+    private bool _active=true,_loaded,_pulsePlayed;
     private float _phase;
     private float _ripple=1;
     private PowerVisual _visual;
+    private string? _accentKey;
+    private Color _face=Color.FromArgb("#1B2028"),_ink=Colors.White,_shadow=Colors.Black;
     private static bool _appVisible=true;
     internal static event EventHandler? VisibilityChanged;
     public event EventHandler? Tapped;
@@ -23,14 +25,14 @@ public sealed class PowerButton : ContentView,IDrawable
     public PowerButton()
     {
         FlowDirection=FlowDirection.LeftToRight;WidthRequest=204;HeightRequest=204;
-        _canvas.Drawable=this;Content=new Grid {Children={_halo,_canvas}};
+        _halo.Drawable=new Aura(this);_canvas.Drawable=this;Content=new Grid {Children={_halo,_canvas}};
         _halo.Loaded+=(_,_)=>{if(_halo.Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null);UpdateTimer();};
         _canvas.Loaded+=(_,_)=>{if(_canvas.Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null);};
         _timer=Dispatcher.CreateTimer();_timer.Interval=TimeSpan.FromMilliseconds(33);
         _timer.Tick+=(_,_)=> {_phase+=.06f;_ripple=Math.Min(1,_ripple+.035f);_canvas.Invalidate();if(_ripple>=1 && _visual!=PowerVisual.Busy) UpdateTimer();};
         var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>
         {
-            _ripple=0;UpdateTimer();
+            _ripple=0;_pulsePlayed=false;StopPulse();UpdateTimer();
             Tapped?.Invoke(this,EventArgs.Empty);
             if(!Motion.Reduced) {await this.ScaleToAsync(.97,70,Easing.CubicOut);await this.ScaleToAsync(1,130,Easing.CubicOut);}
         };
@@ -39,9 +41,17 @@ public sealed class PowerButton : ContentView,IDrawable
         Unloaded+=(_,_)=> {_loaded=false;VisibilityChanged-=OnVisibility;_timer.Stop();StopPulse();};
         SemanticProperties.SetDescription(this,Localization.L.IsPersian?"روشن یا خاموش کردن اتصال":"Connect or disconnect");
     }
-    private void OnVisibility(object? sender,EventArgs e)=>UpdateTimer();
-    public void SetActive(bool active) {_active=active;UpdateTimer();}
-    public void SetState(PowerVisual visual,string accentGradientKey,Color accent,bool animate=true) {if(_visual==visual)return;_visual=visual;_canvas.Invalidate();UpdateTimer();}
+    private void OnVisibility(object? sender,EventArgs e) {if(AppVisible)_pulsePlayed=false;UpdateTimer();}
+    public void SetActive(bool active) {if(_active==active)return;_active=active;if(active)_pulsePlayed=false;UpdateTimer();}
+    public void SetState(PowerVisual visual,string accentGradientKey,Color accent,bool animate=true) {if(_visual==visual && _accentKey==accentGradientKey)return;_visual=visual;_accentKey=accentGradientKey;
+        (_face,_ink)=visual==PowerVisual.Connected?accentGradientKey switch
+        {
+            "EcoGradient"=>(Color.FromArgb("#3DDC97"),Color.FromArgb("#064E35")),
+            "StreamingGradient"=>(Color.FromArgb("#E33E7B"),Colors.White),
+            "GamingGradient"=>(Color.FromArgb("#FF925B"),Color.FromArgb("#562208")),
+            _=>(Color.FromArgb("#67C6FF"),Color.FromArgb("#06416D"))
+        }:(Color.FromArgb(visual==PowerVisual.Idle?"#1B2028":"#223D58"),Colors.White);
+        _shadow=visual==PowerVisual.Idle?Colors.Black:_face;_halo.Invalidate();_pulsePlayed=false;StopPulse();_canvas.Invalidate();UpdateTimer();}
     private void UpdateTimer()
     {
         var visible=_loaded && _active && AppVisible && !Motion.Reduced;
@@ -52,13 +62,14 @@ public sealed class PowerButton : ContentView,IDrawable
             _timer.Start();
         }
         else _timer.Stop();
-        if(visible && _pulse is null && _halo.Handler?.PlatformView is global::Android.Views.View native)
+        if(visible && !_pulsePlayed && _pulse is null && _halo.Handler?.PlatformView is global::Android.Views.View native)
         {
+            _pulsePlayed=true;
             _pulse=global::Android.Animation.ObjectAnimator.OfPropertyValuesHolder(native,
-                global::Android.Animation.PropertyValuesHolder.OfFloat("alpha",.3f,.85f)!,
-                global::Android.Animation.PropertyValuesHolder.OfFloat("scaleX",.93f,1.04f)!,
-                global::Android.Animation.PropertyValuesHolder.OfFloat("scaleY",.93f,1.04f)!);
-            _pulse!.SetDuration(2100);_pulse.RepeatCount=global::Android.Animation.ValueAnimator.Infinite;
+                global::Android.Animation.PropertyValuesHolder.OfFloat("alpha",.3f,.85f,.35f)!,
+                global::Android.Animation.PropertyValuesHolder.OfFloat("scaleX",.93f,1.04f,.96f)!,
+                global::Android.Animation.PropertyValuesHolder.OfFloat("scaleY",.93f,1.04f,.96f)!);
+            _pulse!.SetDuration(2100);_pulse.RepeatCount=0;
             _pulse.RepeatMode=global::Android.Animation.ValueAnimatorRepeatMode.Reverse;
             _pulse.Start();
         }
@@ -74,11 +85,11 @@ public sealed class PowerButton : ContentView,IDrawable
             canvas.StrokeColor=Rtl.Res("Primary2").WithAlpha((1-_ripple)*.5f);canvas.StrokeSize=2;
             canvas.DrawCircle(cx,cy,radius+_ripple*16);
         }
-        var paint=new LinearGradientPaint { StartColor=Color.FromArgb("#67C6FF"),EndColor=Color.FromArgb("#329CEE"),StartPoint=new Point(0,0),EndPoint=new Point(1,1) };
+        var paint=new LinearGradientPaint { StartColor=_face,EndColor=Color.FromRgb(_face.Red*.84f,_face.Green*.84f,_face.Blue*.84f),StartPoint=new Point(0,0),EndPoint=new Point(1,1) };
         var bounds=new RectF(cx-radius,cy-radius,radius*2,radius*2);
         canvas.SaveState();canvas.SetFillPaint(paint,bounds);canvas.FillCircle(cx,cy,radius);canvas.RestoreState();
         var markScale=Math.Min(1,size/112);
-        canvas.StrokeColor=Color.FromArgb("#06416D");canvas.StrokeSize=4*Math.Max(.7f,markScale);canvas.StrokeLineCap=LineCap.Round;
+        canvas.StrokeColor=_ink;canvas.StrokeSize=4*Math.Max(.7f,markScale);canvas.StrokeLineCap=LineCap.Round;
         var ring=new PathF();
         for(var i=0;i<=90;i++)
         {

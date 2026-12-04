@@ -111,7 +111,7 @@ public sealed class SegmentedControl : ContentView
     public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SegmentedControl), 0,
         BindingMode.TwoWay, propertyChanged: (b, o, n) => ((SegmentedControl)b).Move((int)o, (int)n, animate: true));
 
-    private readonly Grid _grid = new() { HeightRequest = 44, FlowDirection = FlowDirection.LeftToRight };
+    private readonly Grid _grid = new() { HeightRequest = 54, FlowDirection = FlowDirection.LeftToRight };
     private readonly Border _pill = new()
     {
         StrokeShape = new RoundRectangle { CornerRadius = 14 },
@@ -124,15 +124,15 @@ public sealed class SegmentedControl : ContentView
 
     public SegmentedControl()
     {
+        HeightRequest=56;MinimumHeightRequest=56;
         _pill.SetDynamicResource(BackgroundColorProperty,"Surface");
         Content = new Border
         {
             StrokeShape = new RoundRectangle { CornerRadius = 17 },
-            Stroke = Rtl.Res("Stroke"),
-            StrokeThickness = 1,
-            BackgroundColor = Rtl.Res("Surface2"),
+            StrokeThickness = 0,
             Content = _grid,
         };
+        Content.SetDynamicResource(BackgroundProperty,"Surface2Brush");
         SizeChanged += (_, _) => Move(SelectedIndex, SelectedIndex, animate: false);
     }
 
@@ -171,12 +171,12 @@ public sealed class SegmentedControl : ContentView
             var label = new Label
             {
                 Text = items[i],
-                FontSize = 12,
+                FontSize = 13,
                 FontFamily = "OpenSansSemibold",
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center,
-                TextColor = i == SelectedIndex ? Rtl.Res("Primary2") : Rtl.Res("Text2"),
             };
+            label.SetDynamicResource(Label.TextColorProperty,i==SelectedIndex?"Primary2":"Text2");
             var tap = new TapGestureRecognizer();
             tap.Tapped += (_, _) => SelectedIndex = index;
             label.GestureRecognizers.Add(tap);
@@ -201,7 +201,7 @@ public sealed class SegmentedControl : ContentView
         var x = column * segment;
         for (var i = 0; i < _labels.Count; i++)
         {
-            _labels[i].TextColor = Rtl.Res(i == to ? "Primary2" : "Text2");
+            _labels[i].SetDynamicResource(Label.TextColorProperty,i==to?"Primary2":"Text2");
         }
 
         if (!animate || Motion.Reduced)

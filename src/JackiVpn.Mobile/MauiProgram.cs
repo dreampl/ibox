@@ -34,6 +34,7 @@ public static class MauiProgram
         // Views are per window: Android recreates the activity (e.g. after Back), and a Shell or page still parented
         // to the old window cannot be reused. State lives in the singleton view models.
         builder.Services.AddTransient<MainPage>();
+        builder.Services.AddTransient<StartupPage>();
         builder.Services.AddTransient<AppShell>();
         builder.Services.AddTransient<AppsViewModel>();
         builder.Services.AddTransient<AppsPage>();

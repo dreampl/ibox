@@ -8,6 +8,7 @@ namespace JackiVpn.Mobile.Pages;
 public sealed class OnboardingPage : ContentPage
 {
     private readonly MobileServices _s;
+    private readonly Func<bool,Task>? _complete;
     private readonly VerticalStackLayout _body = new() { Spacing = 10 };
     private readonly VerticalStackLayout _forms = new() { Spacing = 8 };
     private readonly VerticalStackLayout _footer = new() { Spacing = 4 };
@@ -27,9 +28,9 @@ public sealed class OnboardingPage : ContentPage
     private bool Compact => Height is > 0 and < 720;
     private static string Tx(string en, string fa) => L.IsPersian ? fa : en;
 
-    public OnboardingPage(MobileServices services)
+    public OnboardingPage(MobileServices services,Func<bool,Task>? complete=null)
     {
-        _s = services; _loginForm = new IboxAccountPage(services);
+        _s = services;_complete=complete; _loginForm = new IboxAccountPage(services);
         Motion.Configure(services.Settings.Current.Ui);
         Shell.SetNavBarIsVisible(this, false); Shell.SetTabBarIsVisible(this, false);
         SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.None;
@@ -41,7 +42,8 @@ public sealed class OnboardingPage : ContentPage
             Spacing = 14, MaximumWidthRequest = 560, HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.End, Children = { _heroPanel, _step, _body, _dots },
         };
-        var foreground = new Grid { SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All, Children = { _panel } };
+        var foreground = new Grid { SafeAreaEdges = new Microsoft.Maui.SafeAreaEdges(Microsoft.Maui.SafeAreaRegions.Container), Children = { _panel } };
+        KeyboardAvoidance.Attach(foreground);
         _root = new Grid { SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.None, IsClippedToBounds = true, Children = { _glow, foreground } };
         Content = _root;
         var left = new SwipeGestureRecognizer { Direction = SwipeDirection.Left, Threshold = 45 };
@@ -64,7 +66,7 @@ public sealed class OnboardingPage : ContentPage
     protected override bool OnBackButtonPressed()
     {
         if (_busy || _finishing) { return true; }
-        if (_phase == 0) { return false; }
+        if (_phase == 0) {if(_complete is not null){Platform.CurrentActivity?.MoveTaskToBack(true);return true;}return false;}
         _travel = -1; _ = Run(() => { if (_phase == 1) { Welcome(); } else { Account(); } return Task.CompletedTask; });
         return true;
     }
@@ -76,6 +78,7 @@ public sealed class OnboardingPage : ContentPage
     }
     private void Page(string title, string detail, int phase, SetupSymbol symbol, bool hero = true)
     {
+        SafeAreaEdges=Microsoft.Maui.SafeAreaEdges.None;_step.IsVisible=true;_dots.IsVisible=true;
         _phase = phase;
         _loginForm.CancelSetupLogin();
         _body.Clear(); _forms.Clear(); _footer.Clear(); _actions.Clear(); _actions.RowDefinitions.Clear(); _tileCount = 0;
@@ -121,6 +124,7 @@ public sealed class OnboardingPage : ContentPage
             var window = FindWindow(activity.SupportFragmentManager) ?? activity.Window;
             if (window is not null)
             {
+                window.SetSoftInputMode(global::Android.Views.SoftInput.AdjustResize);
                 window.NavigationBarContrastEnforced = false;
                 AndroidX.Core.View.WindowCompat.SetDecorFitsSystemWindows(window, false);
                 if (!OperatingSystem.IsAndroidVersionAtLeast(35))
@@ -159,8 +163,8 @@ public sealed class OnboardingPage : ContentPage
     {
         _panel.CancelAnimations();
         if (Reduced) { _panel.Opacity = 1; _panel.TranslationX = 0; return; }
-        _panel.Opacity = 0; _panel.TranslationX = _travel * (L.IsPersian ? -1 : 1) * 24;
-        _ = Task.WhenAll(_panel.FadeToAsync(1, Motion.Enhanced ? 380u : 280u, Easing.CubicOut), _panel.TranslateToAsync(0, 0, Motion.Enhanced ? 450u : 320u, Easing.CubicOut));
+        _panel.Scale=.985;_panel.Opacity = 0; _panel.TranslationX = _travel * (L.IsPersian ? -1 : 1) * 24;
+        _ = Task.WhenAll(_panel.FadeToAsync(1, Motion.Enhanced ? 380u : 280u, Easing.CubicOut), _panel.TranslateToAsync(0, 0, Motion.Enhanced ? 480u : 320u, Easing.CubicOut),_panel.ScaleToAsync(1,480,Easing.CubicOut));
         _travel = 1;
     }
     private async Task Run(Func<Task> action)
@@ -169,7 +173,7 @@ public sealed class OnboardingPage : ContentPage
         _busy = true;
         try
         {
-            if (!Reduced) { await _panel.FadeToAsync(0, 100, Easing.CubicIn); }
+            if (!Reduced) {var direction=_travel*(L.IsPersian?-1:1);await Task.WhenAll(_panel.FadeToAsync(0,180,Easing.CubicIn),_panel.TranslateToAsync(-direction*28,0,220,Easing.CubicInOut),_panel.ScaleToAsync(.985,220,Easing.CubicInOut));}
             await action();
         }
         catch (OperationCanceledException) { if (!_finishing) { Arrive(); } }
@@ -256,6 +260,7 @@ public sealed class OnboardingPage : ContentPage
     private void Graphics()
     {
         Page(L.Get("Visual_Title"), L.Get("Visual_Hint"), 1, SetupSymbol.Smart);
+        if(Motion.AnimationFreeBuild) {AddBody(new Label {Text=Tx("This edition has no animations. Use Enhanced for animated effects.","این نسخه بدون انیمیشن است. برای جلوه‌های متحرک از خروجی Enhanced استفاده کن."),FontSize=13});Footer(Tx("Continue","ادامه"),Advanced);return;}
         var selected = _s.Settings.Current.Ui.ReduceMotion ? "reduced" : Motion.Profile;
         foreach (var (label, profile, icon) in new[] { (L.Get("Visual_Lightweight"), "lightweight", SetupSymbol.Later), (L.Get("Visual_Enhanced"), "enhanced", SetupSymbol.Smart), (L.Get("Visual_Reduced"), "reduced", SetupSymbol.Check) })
         {
@@ -286,9 +291,17 @@ public sealed class OnboardingPage : ContentPage
     private void Sources(string? note = null)
     {
         Page(Tx("Add your servers", "سرورهایت را اضافه کن"), note ?? Tx("Paste a subscription or config link.", "لینک اشتراک یا کانفیگ را وارد کن."), 2, SetupSymbol.Link);
-        AddBody(new Editor { Placeholder = Tx("Subscription or config link", "لینک اشتراک یا کانفیگ"), HeightRequest = 84, AutoSize = EditorAutoSizeOption.Disabled }.Also(link =>
+        AddBody(new Border {Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["GlassInput"],Padding=new Thickness(12,8),Content=StyledPrompt.LinkEditor(Tx("Subscription or config link", "لینک اشتراک یا کانفیگ"),84).Also(link =>
         {
             link.SetDynamicResource(Editor.TextColorProperty, "Text"); link.SetDynamicResource(Editor.PlaceholderColorProperty, "Text3");
+            void EditLayout(bool editing)
+            {
+                if(_phase!=2 || _finishing)return;
+                _heroPanel.IsVisible=!editing;_step.IsVisible=!editing;_dots.IsVisible=!editing;
+                foreach(var label in _body.Children.Take(2).OfType<Label>())label.IsVisible=!editing;
+                FitViewport();
+            }
+            link.Focused+=(_,_)=>EditLayout(true);link.Unfocused+=(_,_)=>EditLayout(false);
             AddBody(Action(Tx("Add and continue", "افزودن و ادامه"), async () =>
             {
                 var text = link.Text?.Trim() ?? ""; if (text.Length == 0) { throw new ArgumentException(Tx("Paste a link first.", "ابتدا لینک را وارد کن.")); }
@@ -297,10 +310,15 @@ public sealed class OnboardingPage : ContentPage
                     var sub = await _s.SubscriptionService.AddAsync(text, null, null, _s.Lifetime);
                     if (sub.ProfileCount == 0) { throw new InvalidOperationException(sub.LastError ?? "No servers returned."); }
                 }
-                else { await _s.ProfileService.ImportTextAsync(text, _s.Lifetime); }
+                else
+                {
+                    if(_s.Parser.Parse(text,new JackiVpn.Subscriptions.Parsing.ParseContext()).Profiles.Count==0)
+                        throw new ArgumentException(Tx("No valid config was found. Check the link and try again.","کانفیگ معتبری پیدا نشد؛ لینک را بررسی کن و دوباره تلاش کن."));
+                    await _s.ProfileService.ImportTextAsync(text, _s.Lifetime);
+                }
                 await Ready();
             }, true, SetupSymbol.Forward));
-        }));
+        })});
         AddBody(Action(Tx("Sync with another device", "همگام‌سازی با دستگاه دیگر"), OpenSync, symbol: SetupSymbol.Sync));
         AddBody(Action(Tx("Use existing or synced servers", "استفاده از سرورهای موجود یا همگام‌شده"), Ready, symbol: SetupSymbol.Check));
         Footer(Tx("Back", "بازگشت"), Account);
@@ -343,14 +361,16 @@ public sealed class OnboardingPage : ContentPage
             }
             await fade;
         }
-        await Task.Delay(3000, _s.Lifetime);
+        await Task.Delay(Reduced?200:3000, _s.Lifetime);
         _body.Add(new Label { Text = Tx("Applying your settings…", "در حال اعمال تنظیمات…"), TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center });
         _s.Settings.Update(s => s with { Ui = s.Ui with { OnboardingDone = true, TourSeen = true } }); _s.Ibox.MarkSignInOffered();
-        await Task.Delay(800, _s.Lifetime);
-        if (choose) { MainNav.Current?.Select(1, raise: true); }
+        await Task.Delay(Reduced?0:800, _s.Lifetime);
+        if(_complete is not null) await _complete(choose);
+        else if (choose) { MainNav.Current?.Select(1, raise: true); }
         var shell = Shell.Current;
         if (!Reduced) { shell.Opacity = 0; shell.TranslationY = 8; }
-        await Navigation.PopModalAsync(animated: false);
+        if(Navigation.ModalStack.Contains(this)) await Navigation.PopModalAsync(animated: false);
         if (!Reduced) { await Task.WhenAll(shell.FadeToAsync(1, 450), shell.TranslateToAsync(0, 0, 500, Easing.CubicOut)); }
+        if(shell is AppShell appShell)await appShell.AnimateMainAsync();
     }
 }

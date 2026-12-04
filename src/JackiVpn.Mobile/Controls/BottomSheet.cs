@@ -168,6 +168,8 @@ public sealed record SheetOption<T>(string Label, T Value, string? Subtitle = nu
 /// <summary>Pickers and action lists shown in the bottom sheet.</summary>
 public static class Sheets
 {
+    public static Task<string?> PromptAsync(string title,string? message,string? accept=null,string? cancel=null,string? placeholder=null,int maxLength=-1,Keyboard? keyboard=null,string? initialValue="")=>StyledPrompt.ShowAsync(title,message,accept,cancel,placeholder,maxLength,keyboard,initialValue);
+
     /// <summary>Single choice; returns the chosen value, or <paramref name="current"/> when dismissed.</summary>
     public static async Task<T> PickAsync<T>(string title, IReadOnlyList<SheetOption<T>> options, T current)
     {
@@ -222,7 +224,7 @@ public static class Sheets
             {
                 foreach (var c in checks)
                 {
-                    _ = c.FadeToAsync(c == check ? 1 : 0, 120);
+                    if(Motion.Reduced)c.Opacity=c==check?1:0;else _ = c.FadeToAsync(c == check ? 1 : 0, 120);
                 }
 
                 _ = check.ScaleToAsync(1, Motion.Ms(320), Motion.Spring);

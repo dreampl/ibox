@@ -37,6 +37,12 @@ if (-not $OutputRoot) { $OutputRoot = Join-Path $root 'artifacts' }
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 $release = Join-Path $OutputRoot "release\$version"
 $publish = Join-Path $OutputRoot "publish\$version"
+function Clear-BuildDirectory([string]$Path, [string]$Parent) {
+    $absolute = [IO.Path]::GetFullPath($Path)
+    $boundary = [IO.Path]::GetFullPath($Parent).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if (-not $absolute.StartsWith($boundary, [StringComparison]::OrdinalIgnoreCase)) { throw "Build cleanup escaped its parent directory: $absolute" }
+    if (Test-Path -LiteralPath $absolute) { Remove-Item -LiteralPath $absolute -Recurse -Force }
+}
 New-Item -ItemType Directory -Force $release | Out-Null
 
 Push-Location $root
@@ -55,7 +61,7 @@ try {
         }
 
         $payload = Join-Path $publish 'win-x64'
-        if (Test-Path $payload) { Remove-Item -Recurse -Force $payload }
+        Clear-BuildDirectory $payload $publish
         foreach ($project in 'src\JackiVpn.Desktop\JackiVpn.Desktop.csproj', 'src\JackiVpn.Service\JackiVpn.Service.csproj', 'src\JackiVpn.AgentCli\JackiVpn.AgentCli.csproj') {
             Write-Step "Publishing $project (self-contained win-x64, ReadyToRun)"
             # ReadyToRun only for the app (its memory is what people see); the service stays as it was in 2.0.0:
@@ -126,11 +132,11 @@ try {
             if ($AndroidAbis -and $target.Abi -notin $AndroidAbis) { continue }
             Write-Step "Building the signed Android APK for $($target.Abi)"
             $apkOut = Join-Path $publish "android\$($target.Abi)"
-            if (Test-Path $apkOut) { Remove-Item -Recurse -Force $apkOut }
+            Clear-BuildDirectory $apkOut $publish
             # Single-RID builds share obj\Release: start clean so no packaging step is skipped as "up to date"
             # with the previous CPU type's files.
             foreach ($dir in 'src\JackiVpn.Mobile\bin\Release', 'src\JackiVpn.Mobile\obj\Release') {
-                if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+                Clear-BuildDirectory (Join-Path $root $dir) (Join-Path $root 'src\JackiVpn.Mobile')
             }
             Invoke-Dotnet publish src\JackiVpn.Mobile\JackiVpn.Mobile.csproj -f net10.0-android -c Release --nologo -o $apkOut `
                 "-p:AndroidSdkDirectory=$AndroidSdkDirectory" "-p:JackiAbiRid=$($target.Rid)" "-p:IboxVisualProfile=$AndroidVisualProfile" "-p:IboxLoginTunnelEndpoint=$LoginTunnelEndpoint" "-p:JackiSigningKeyStore=$keystore" "-p:JackiSigningPasswordFile=$passwordFile"

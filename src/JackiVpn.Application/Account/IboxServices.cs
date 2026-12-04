@@ -225,10 +225,10 @@ public sealed class IboxServices : IDisposable
     public MusicClient Music { get; }
     public AccountControl? Control { get; private set; }
     public event EventHandler? ControlAttached;
-    public void AttachControl(Domain.Abstractions.IProfileRepository profiles, Connection.ConnectionOrchestrator connection, string platform, string version)
+    public void AttachControl(Domain.Abstractions.IProfileRepository profiles, Connection.ConnectionOrchestrator connection, string platform, string version,string? deviceName=null)
     {
         Control?.Dispose();
-        Control = new AccountControl(this, profiles, connection, platform, version, _log);
+        Control = new AccountControl(this, profiles, connection, platform, version, _log,deviceName);
         ControlAttached?.Invoke(this, EventArgs.Empty);
     }
 

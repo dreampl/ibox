@@ -421,7 +421,7 @@ public sealed class SubscriptionService
         {
             try
             {
-                var due = await DueForUpdateAsync(ct).ConfigureAwait(false);
+                IReadOnlyList<Subscription> due = _settings().Traffic.Mode==Domain.Usage.TrafficMode.Eco?[]:await DueForUpdateAsync(ct).ConfigureAwait(false);
                 if (due.Count > 0)
                 {
                     // All due subscriptions in one batch, once power saving and the user's own traffic allow it.
@@ -430,6 +430,7 @@ public sealed class SubscriptionService
 
                 foreach (var s in due)
                 {
+                    if(_settings().Traffic.Mode==Domain.Usage.TrafficMode.Eco) break;
                     await RefreshAsync(s.Id, ct).ConfigureAwait(false);
                 }
             }

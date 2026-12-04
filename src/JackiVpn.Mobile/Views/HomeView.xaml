@@ -3,10 +3,10 @@
  xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  xmlns:controls="clr-namespace:JackiVpn.Mobile.Controls" xmlns:loc="clr-namespace:JackiVpn.Mobile.Localization"
  xmlns:vm="clr-namespace:JackiVpn.Mobile.ViewModels" x:DataType="vm:HomeViewModel">
- <Grid>
+ <Grid x:Name="HomeRoot">
  <controls:GlobeBackdrop x:Name="Globe" />
  <Grid x:Name="HomeLayout" RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="22,8,22,108" RowSpacing="12">
-  <Grid ColumnDefinitions="Auto,*,Auto" HeightRequest="48" FlowDirection="LeftToRight" ColumnSpacing="12">
+  <Grid x:Name="HomeHeader" ColumnDefinitions="Auto,*,Auto,Auto" HeightRequest="48" FlowDirection="LeftToRight" ColumnSpacing="12">
    <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20" StrokeThickness="0" BackgroundColor="{DynamicResource Surface2}" VerticalOptions="Center" SemanticProperties.Description="{loc:T Set_Ibox}">
     <Grid>
      <controls:Icon Name="user" Size="21" Color="{DynamicResource Text2}" />
@@ -14,8 +14,9 @@
     </Grid>
     <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnAccountTapped" /></Border.GestureRecognizers>
    </Border>
-   <Label Grid.Column="1" Text="IBOX" FontFamily="OpenSansSemibold" FontSize="21" VerticalOptions="Center" />
-   <Border Grid.Column="2" Style="{StaticResource IconAction}" SemanticProperties.Description="{loc:T Home_Music}">
+   <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center"><Label Text="IBOX" FontFamily="OpenSansSemibold" FontSize="21" /><Label Text="{Binding EcoLabel}" IsVisible="{Binding EcoOn}" FontSize="10" TextColor="{DynamicResource Success}" /></VerticalStackLayout>
+   <Border x:Name="EcoButton" Grid.Column="2" Style="{StaticResource IconAction}"><controls:Icon x:Name="EcoIcon" Name="eco" Size="21" /><Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ToggleEcoCommand}" /></Border.GestureRecognizers></Border>
+   <Border Grid.Column="3" Style="{StaticResource IconAction}" SemanticProperties.Description="{loc:T Home_Music}">
     <controls:Icon Name="music" Size="21" Color="{DynamicResource Text2}" />
     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenMusicCommand}" /></Border.GestureRecognizers>
    </Border>

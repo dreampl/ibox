@@ -111,7 +111,8 @@ public sealed class AndroidVpnBackend(
                     logger.LogInformation("Per-app VPN: {Note}", note);
                 }
 
-                service.OpenTunnel(new TunnelOptions(_port.Value, a.Username, a.Password, TunMtu, s.Routing.BypassLan, apps.Mode, TunnelOptions.JoinPackages(apps.Packages)));
+                var metered=s.Traffic.Mode==Domain.Usage.TrafficMode.Eco || ((global::Android.Net.ConnectivityManager)context.GetSystemService(Context.ConnectivityService)!).IsActiveNetworkMetered;
+                service.OpenTunnel(new TunnelOptions(_port.Value, a.Username, a.Password, TunMtu, s.Routing.BypassLan, apps.Mode, TunnelOptions.JoinPackages(apps.Packages)) {Metered=metered});
                 service.UpdateNotification("Connected", request.Profile.DisplayName);
             }
         }
@@ -121,8 +122,8 @@ public sealed class AndroidVpnBackend(
             throw;
         }
 
-        _trafficCts = new CancellationTokenSource();
-        _ = Task.Run(() => TrafficLoopAsync(runner, _trafficCts.Token), CancellationToken.None);
+        var trafficCts = new CancellationTokenSource();_trafficCts=trafficCts;var trafficToken=trafficCts.Token;
+        _ = Task.Run(() => TrafficLoopAsync(runner, trafficToken), CancellationToken.None);
         var warnings = plan.Warnings.Concat(notes).ToList();
         if (proxyOnly && proxyAuth is null)
         {
@@ -138,9 +139,9 @@ public sealed class AndroidVpnBackend(
         if(guard && JackiVpnService.Current is {} service)
         {
             try { service.HoldClaude(); }
-            catch(global::Android.Content.PM.PackageManager.NameNotFoundException) { service.CloseTunnel();JackiVpnService.Stop(context); }
+            catch(global::Android.Content.PM.PackageManager.NameNotFoundException) { service.CloseTunnel();await JackiVpnService.StopAsync(context,ct).ConfigureAwait(false); }
         }
-        else { JackiVpnService.Current?.CloseTunnel();JackiVpnService.Stop(context); }
+        else { JackiVpnService.Current?.CloseTunnel();await JackiVpnService.StopAsync(context,ct).ConfigureAwait(false); }
         await StopRunnerAsync().ConfigureAwait(false);
     }
 
@@ -162,7 +163,7 @@ public sealed class AndroidVpnBackend(
 
     private async Task StopRunnerAsync()
     {
-        _trafficCts?.Cancel();
+        var trafficCts=Interlocked.Exchange(ref _trafficCts,null);trafficCts?.Cancel();trafficCts?.Dispose();
         if (_port is { } port)
         {
             LoopbackProxyCredentials.Clear(port);

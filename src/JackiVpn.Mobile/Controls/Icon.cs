@@ -9,6 +9,7 @@ public sealed class Icon : GraphicsView, IDrawable
 {
     private static readonly Dictionary<string, string> Paths = new(StringComparer.Ordinal)
     {
+        ["info"] = "M12 8h.01 M12 11v6 M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0",
         ["user"] = "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8z M4 21v-1a8 8 0 0 1 16 0v1",
         ["music"] = "M9 17V5l11-2v12 M9 8l11-2 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M17 19a3 3 0 1 0 0-6a3 3 0 1 0 0 6z",
         ["sun"] = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",

@@ -8,6 +8,12 @@ namespace JackiVpn.Mobile.Controls;
 /// </summary>
 public static class Motion
 {
+    public static bool AnimationFreeBuild =>
+#if IBOX_ANIMATION_FREE
+        true;
+#else
+        false;
+#endif
     public static bool Enhanced { get; private set; }
     private static bool _userReduced;
     public static string Profile => Enhanced ? "enhanced" : "lightweight";
@@ -19,7 +25,11 @@ public static class Motion
 #endif
     public static void Configure(Domain.Settings.UiSettings settings)
     {
+#if IBOX_ENHANCED
         Enhanced = (settings.MobileVisualProfile ?? DefaultProfile) == "enhanced";
+#else
+        Enhanced = !AnimationFreeBuild && (settings.MobileVisualProfile ?? DefaultProfile) == "enhanced";
+#endif
         _userReduced = settings.ReduceMotion;
     }
     /// <summary>A soft spring with a little overshoot (Easing.SpringOut is too bouncy for UI chrome).</summary>
@@ -33,7 +43,7 @@ public static class Motion
     {
         get
         {
-            if (_userReduced) { return true; }
+            if (AnimationFreeBuild || _userReduced) { return true; }
             // Read on every animation call; the system setting is a JNI round trip, so keep it for 2 s.
             var now = Environment.TickCount64;
             if (now - _reducedAt < 2000)
