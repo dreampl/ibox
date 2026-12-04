@@ -59,6 +59,7 @@
   </controls:SurfaceCard>
   <controls:SurfaceCard x:Name="InfoCard" Grid.Row="3" Margin="0" Padding="16,12">
    <VerticalStackLayout x:Name="CardContents" Spacing="0">
+    <Grid x:Name="CountryChoices" ColumnSpacing="6" Margin="0,0,0,8" IsVisible="False" />
     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
      <Border WidthRequest="36" HeightRequest="36" BackgroundColor="{DynamicResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Center">
       <Grid><controls:Icon Name="globe" Size="20" Color="{DynamicResource Primary2}" IsVisible="{Binding SmartMode}" /><Label Text="{Binding LocationFlag}" FontSize="22" VerticalOptions="Center" HorizontalOptions="Center" IsVisible="{Binding SmartMode, Converter={StaticResource Not}}" /></Grid>
@@ -86,7 +87,6 @@
      </Grid>
      <Button Text="{Binding UsageLine}" Command="{Binding OpenUsageCommand}" FontSize="12" />
      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><Label Text="{loc:T Home_Smart}" VerticalOptions="Center" /><controls:ToggleSwitch Grid.Column="1" IsToggled="{Binding SmartMode}" /></Grid>
-     <FlexLayout x:Name="CountryChoices" Direction="Row" Wrap="Wrap" JustifyContent="Start" />
      <FlexLayout x:Name="AccountDevices" Direction="Row" Wrap="Wrap" JustifyContent="Start" />
      <Border x:Name="ActivityTag" IsVisible="{Binding HasActivity}" StrokeThickness="0" Padding="10" StrokeShape="RoundRectangle 12" BackgroundColor="{DynamicResource PrimarySoft}">
       <HorizontalStackLayout Spacing="8"><controls:Icon x:Name="ActivityIcon" Name="{Binding ActivityIcon}" Size="18" /><Label x:Name="ActivityLabel" Text="{Binding ActivityText}" FontSize="12" /></HorizontalStackLayout>

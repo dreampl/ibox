@@ -13,12 +13,13 @@ namespace JackiVpn.Mobile.Platforms.Android;
 /// <param name="SplitPackages">Sorted, comma-joined package names (a string, so equal options compare equal).</param>
 public sealed record TunnelOptions(int SocksPort, string SocksUser, string SocksPassword, int Mtu, bool BypassLan, SplitTunnelMode SplitMode, string SplitPackages)
 {
+    public bool StrictSelected { get; init; }
     public static string JoinPackages(IEnumerable<string> packages) =>
         string.Join(',', packages.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
 
     /// <summary>Same interface (addresses, routes, per-app rules): only tun2socks needs restarting.</summary>
     public bool SameInterfaceAs(TunnelOptions other) =>
-        Mtu == other.Mtu && BypassLan == other.BypassLan && SplitMode == other.SplitMode && SplitPackages == other.SplitPackages;
+        Mtu == other.Mtu && BypassLan == other.BypassLan && SplitMode == other.SplitMode && SplitPackages == other.SplitPackages && StrictSelected == other.StrictSelected;
 
     /// <summary>Never prints the SOCKS password.</summary>
     public override string ToString() => $"TunnelOptions {{ SocksPort = {SocksPort}, Mtu = {Mtu}, BypassLan = {BypassLan}, Split = {SplitMode} }}";
@@ -244,7 +245,7 @@ public sealed class JackiVpnService : VpnService
     {
         var own = PackageName!;
         var packages = options.SplitPackages.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(p => p != own).ToArray();
-        if(MobileServices.Instance?.Settings.Current.KillSwitch.ClaudeOfflineBlock==true)
+        if(!options.StrictSelected && MobileServices.Instance?.Settings.Current.KillSwitch.ClaudeOfflineBlock==true)
         {
             packages=options.SplitMode==SplitTunnelMode.OnlySelected ? packages.Append(AndroidClaudeGuard.Package).Distinct(StringComparer.Ordinal).ToArray() : packages.Where(p=>p!=AndroidClaudeGuard.Package).ToArray();
         }
@@ -269,6 +270,7 @@ public sealed class JackiVpnService : VpnService
                 return claudeAllowed;
             }
 
+            if(options.StrictSelected) {throw new InvalidOperationException("No sign-in application is available for the temporary tunnel.");}
             MobileServices.Instance?.Logger.LogWarning("Per-app VPN: none of the selected apps is installed; routing all apps instead.");
         }
 
@@ -321,6 +323,16 @@ public sealed class JackiVpnService : VpnService
         lock (_gate)
         {
             CloseTunnelLocked();
+        }
+    }
+
+    internal void CloseLoginTunnel(int port,string username)
+    {
+        lock(_gate)
+        {
+            if(_options?.StrictSelected!=true || _options.SocksPort!=port || _options.SocksUser!=username) return;
+            CloseTunnelLocked();
+            UpdateNotification("IBOX", "Temporary sign-in connection ended");
         }
     }
 

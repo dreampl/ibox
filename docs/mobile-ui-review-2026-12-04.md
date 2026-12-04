@@ -57,3 +57,23 @@ Land coordinates are converted to unit vectors once; each rendered frame uses a 
 Validation: seven focused motion tests passed, covering continuity, duplicate busy updates, short-route arrival after long waits, reduced motion, disconnect and missing countries. Android emulator screenshots and a 12-second video exercise a synthetic busy-to-NL sequence, not a live VPN. Background and reduced-motion checks both left the globe timer stopped. Local preview artifacts: C:/IBOX-artifacts/cinematic-2026-12-04.
 
 Signed phone artifact: `C:/IBOX-artifacts/cinematic-2026-12-04/release/2.3.11/IBOX-2.3.11-android-arm64-v8a.apk` (com.jacki.vpn, versionCode 20311, minimum Android 10). APK signature verification passed. SHA-256: `66e2e01063403ba77a40b5ec45cb1117d4fe9f9890c71338e47ac6cb0cd5e08f`. No public release was published.
+
+## Home performance, country selection and account controls
+
+The globe's land is drawn into a reusable 640×640 texture with eight batched native point draws. Projection/rasterization only repeats when the camera or theme color changes, not for a settled location pulse. Thirty overlapping glow circles were replaced with radial paints. The main button's face no longer rebuilds contour paths on every pulse; its aura uses a native, hardware-layered property animation. Its drawing timer runs only during connection work or touch feedback. Repeated state and center notifications no longer invalidate unchanged geometry.
+
+A five-second idle-window sample on the same API35 SwiftShader emulator measured the old home at p50 93 ms / p95 113 ms, an intermediate change at 57 / 77 ms, and the hardware-layer revision at 44 / 69 ms. Janky-frame share in these samples went from 100% to 48.51%. These are short, software-emulated debug-build observations, not a claim of smooth physical-phone performance. Samsung A54 was not connected.
+
+Country choices now appear directly in the server card with flags, selected styling and a full-list drawer when needed. A country connects through the existing country-constrained, relay-first selection. Auto explicitly restores smart connection. The redundant inline picker is hidden while country chips are present. The 360×640 dp home layout and country-selection highlight were checked on the emulator; unreachable fixture configs do not verify a live VPN.
+
+Devices and Nex Family have separate categories. Device cards distinguish online/VPN status, current config, remote connection permissions and account sign-out. Controls explain the effect of disconnecting versus signing out. Family cards separate members, shared usage, per-member cap and permission-gated account creation. Section icons enter briefly; action icons respond to taps without permanent animation loops. Unchanged device snapshots do not rebuild pickers. A synthetic family was rendered through an excluded debug harness; live signed-in family operations were not exercised.
+
+## Temporary Telegram sign-in connection
+
+Server code, unit, configuration example and deployment documentation are in `server/login-tunnel/` and mirrored to `G:/amesterdam/deploy-2026-12-04-ibox-login-tunnel`. Eleven local Python policy/protocol tests passed. The matching HTTP-over-TLS core configuration passed validation with the bundled sing-box binary. Twelve focused country-selection and globe-motion tests passed.
+
+The Android client uses a separately verified core, private loopback credentials, a strict app allow-list and an ownership-checked tunnel teardown. It ends on completion, cancellation or the server-issued deadline. Regular IBOX connections stop the temporary session before taking ownership. Empty app selection cannot fall back to capturing every app. Active Claude holding protection is preserved; users must use the regular VPN when that protection owns the tunnel.
+
+This server component has NOT been deployed or tested through the live relay. The APK leaves it disabled until a verified endpoint is supplied at packaging time. Existing Telegram login remains available in this default build. No live sign-in, public TLS endpoint, real phone or production device-control mutation was tested. No public GitHub release was published.
+
+Updated signed ARM64 APK: `C:/IBOX-artifacts/mobile-fast-control-2026-12-04/release/2.3.11/IBOX-2.3.11-android-arm64-v8a.apk` (58.4 MiB). Signature verification passed. SHA-256: `745ce51fcd15901a1aa329e8680c58ea70e19970c4e13fec3f877ff3125d82c5`. This artifact keeps temporary login tunneling disabled pending server deployment and endpoint verification.

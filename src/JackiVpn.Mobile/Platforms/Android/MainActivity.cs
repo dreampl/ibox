@@ -27,6 +27,8 @@ public class MainActivity : MauiAppCompatActivity
     {
         if(Window is null) { return; }
         var light=Microsoft.Maui.Controls.Application.Current?.RequestedTheme==AppTheme.Light;
+        var background=Android.Graphics.Color.ParseColor(light?"#F2F5FA":"#11151C");
+        Window.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(background));
         if(!OperatingSystem.IsAndroidVersionAtLeast(35))
         {
             var color=Android.Graphics.Color.ParseColor(light?"#F2F5FA":"#11151C");

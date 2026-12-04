@@ -10,14 +10,23 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
     private readonly IDispatcherTimer _timer;
     private bool _loaded, _active = true;
     private Point _center;
+    private global::Android.Graphics.Bitmap? _landBitmap;
+    private global::Android.Graphics.Canvas? _landCanvas;
+    private Microsoft.Maui.Graphics.IImage? _landImage;
+    private readonly float[][] _buckets=Enumerable.Range(0,8).Select(_=>new float[Land.Length*2]).ToArray();
+    private readonly int[] _counts=new int[8];
+    private readonly global::Android.Graphics.Paint _dotPaint=new(global::Android.Graphics.PaintFlags.AntiAlias) {StrokeCap=global::Android.Graphics.Paint.Cap.Round};
+    private (double Latitude,double Longitude,Color Color)? _cachedCamera;
+    private (PowerVisual Visual,string? Country)? _state;
+    private const int TextureSize=640;
 
     public GlobeBackdrop()
     {
         Drawable = this; InputTransparent = true; FlowDirection = FlowDirection.LeftToRight;
         _timer = Dispatcher.CreateTimer();
-        _timer.Tick += (_, _) => { Invalidate(); UpdateTimer(); };
-        Loaded += (_, _) => { _loaded = true; PowerButton.VisibilityChanged += Visibility; UpdateTimer(); };
-        Unloaded += (_, _) => { _loaded = false; PowerButton.VisibilityChanged -= Visibility; _timer.Stop(); };
+        _timer.Tick += (_, _) => { if(Motion.Reduced) {UpdateTimer();} Invalidate(); };
+        Loaded += (_, _) => { _loaded = true; if(Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null); PowerButton.VisibilityChanged += Visibility; UpdateTimer(); };
+        Unloaded += (_, _) => { _loaded = false; PowerButton.VisibilityChanged -= Visibility; _timer.Stop(); ReleaseTexture(); };
     }
     private static GlobePoint Coordinate(double latitude, double longitude)
     {
@@ -34,16 +43,19 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
     }
     private void Visibility(object? sender, EventArgs e) => UpdateTimer();
     public void SetActive(bool active) { _active = active; UpdateTimer(); }
-    public void SetCenter(Point center) { _center = center; Invalidate(); }
+    public void SetCenter(Point center) { if(_center==center)return; _center = center; Invalidate(); }
     public void SetState(PowerVisual visual, string? country)
     {
+        if(_state==(visual,country)) return;
+        _state=(visual,country);
         var state = visual switch { PowerVisual.Busy => ConnectionGlobeState.Connecting, PowerVisual.Connected => ConnectionGlobeState.Connected, _ => ConnectionGlobeState.Idle };
         _motion.SetState(state, country, Environment.TickCount64);
         Invalidate(); UpdateTimer();
     }
     private void UpdateTimer()
     {
-        _timer.Interval = TimeSpan.FromMilliseconds(Motion.Enhanced ? 33 : 66);
+        var interval=TimeSpan.FromMilliseconds(Motion.Enhanced ? 33 : 66);
+        if(_timer.Interval!=interval) _timer.Interval=interval;
         if (_loaded && _active && PowerButton.AppVisible && !Motion.Reduced &&
             (_motion.State != ConnectionGlobeState.Idle || _motion.IsTransitioning(Environment.TickCount64))) _timer.Start();
         else _timer.Stop();
@@ -60,11 +72,7 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
         var cx = (float)_center.X; var cy = (float)_center.Y;
         var radius = rect.Width * .46f * (float)frame.Zoom;
         var color = Rtl.Res("Primary2");
-        for (var ring = 30; ring > 0; ring--)
-        {
-            canvas.FillColor = color.WithAlpha(.0018f + glow * (.0018f + pulse * .0015f));
-            canvas.FillCircle(cx, cy, radius * (.65f + ring * .022f));
-        }
+        DrawGlow(canvas,cx,cy,radius*1.3f,color.WithAlpha(.035f+glow*(.075f+pulse*.04f)));
         var lat = frame.Latitude * Math.PI / 180; var lon = frame.Longitude * Math.PI / 180;
         var sinLat = (float)Math.Sin(lat); var cosLat = (float)Math.Cos(lat);
         var sinLon = (float)Math.Sin(lon); var cosLon = (float)Math.Cos(lon);
@@ -73,12 +81,29 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
             var z = p.X * sinLon + p.Z * cosLon;
             return new(p.X * cosLon - p.Z * sinLon, sinLat * z - cosLat * p.Y, sinLat * p.Y + cosLat * z);
         }
-        foreach (var point in Land)
+        var camera=(frame.Latitude,frame.Longitude,color);
+        if(_cachedCamera!=camera || _landImage is null)
         {
-            var p = Project(point); if (p.Z <= 0) continue;
-            canvas.FillColor = color.WithAlpha(.025f + (.15f + glow * .07f) * p.Z * p.Z);
-            canvas.FillCircle(cx + p.X * radius, cy + p.Y * radius, .8f + .45f * p.Z);
+            EnsureTexture(); Array.Clear(_counts);
+            foreach(var point in Land)
+            {
+                var p=Project(point); if(p.Z<=0) continue;
+                var bucket=Math.Min(7,(int)(p.Z*8)); var i=_counts[bucket];
+                _buckets[bucket][i]=TextureSize*(.5f+p.X*.49f);
+                _buckets[bucket][i+1]=TextureSize*(.5f+p.Y*.49f);
+                _counts[bucket]+=2;
+            }
+            _landBitmap!.EraseColor(global::Android.Graphics.Color.Transparent);
+            for(var bucket=0;bucket<8;bucket++)
+            {
+                var depth=(bucket+.5f)/8;
+                _dotPaint.Color=new global::Android.Graphics.Color((byte)(color.Red*255),(byte)(color.Green*255),(byte)(color.Blue*255),(byte)((.025f+.21f*depth*depth)*255));
+                _dotPaint.StrokeWidth=1.8f+depth*.65f;
+                _landCanvas!.DrawPoints(_buckets[bucket],0,_counts[bucket],_dotPaint);
+            }
+            _cachedCamera=camera;
         }
+        canvas.DrawImage(_landImage!,cx-radius/.98f,cy-radius/.98f,radius*2/.98f,radius*2/.98f);
         if (_motion.State == ConnectionGlobeState.Connecting && !reduced)
         {
             // A wide travelling light follows the globe rather than drawing a loading ring around the button.
@@ -98,13 +123,30 @@ public sealed class GlobeBackdrop : GraphicsView, IDrawable
         var pin = Project(Coordinate(target.Latitude, target.Longitude)); if (pin.Z <= .05f) return;
         var x = cx + pin.X * radius; var y = cy + pin.Y * radius;
         var visibility = Math.Clamp((float)frame.Progress * 2, 0, 1) * Math.Clamp(pin.Z * 4, 0, 1);
-        for (var ring = 16; ring > 0; ring--)
-        {
-            canvas.FillColor = color.WithAlpha(visibility * (.005f + pulse * .004f));
-            canvas.FillCircle(x, y, 7 + ring * (1.3f + pulse * .8f));
-        }
+        DrawGlow(canvas,x,y,30+12*pulse,color.WithAlpha(visibility*(.2f+pulse*.15f)));
         canvas.StrokeColor = color.WithAlpha(visibility * (.18f + pulse * .15f)); canvas.StrokeSize = 1.5f;
         canvas.DrawCircle(x, y, 8 + 7 * pulse);
         canvas.FillColor = color.WithAlpha(visibility); canvas.FillCircle(x, y, 3.5f);
     }
+    private void EnsureTexture()
+    {
+        if(_landBitmap is not null) return;
+        _landBitmap=global::Android.Graphics.Bitmap.CreateBitmap(TextureSize,TextureSize,global::Android.Graphics.Bitmap.Config.Argb8888!)!;
+        _landCanvas=new global::Android.Graphics.Canvas(_landBitmap);
+        _landImage=new Microsoft.Maui.Graphics.Platform.PlatformImage(_landBitmap);
+    }
+    private void ReleaseTexture()
+    {
+        _landCanvas?.Dispose(); _landCanvas=null;
+        _landImage?.Dispose(); _landImage=null;
+        _landBitmap=null; _cachedCamera=null;
+    }
+    internal static void DrawGlow(ICanvas canvas,float x,float y,float radius,Color color)
+    {
+        canvas.SaveState();
+        var bounds=new RectF(x-radius,y-radius,radius*2,radius*2);
+        var paint=new RadialGradientPaint(new[] {new PaintGradientStop(0,color),new PaintGradientStop(1,color.WithAlpha(0))}) {Center=new Point(.5,.5),Radius=.5};
+        canvas.SetFillPaint(paint,bounds);canvas.FillCircle(x,y,radius);canvas.RestoreState();
+    }
+
 }

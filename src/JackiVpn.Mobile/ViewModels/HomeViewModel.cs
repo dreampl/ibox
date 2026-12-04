@@ -85,6 +85,13 @@ public sealed partial class HomeViewModel : ObservableObject
         if(L.IsPersian && (code switch { "NL"=>"هلند","DE"=>"آلمان","US"=>"آمریکا","GB"=>"بریتانیا","FR"=>"فرانسه","FI"=>"فنلاند","TR"=>"ترکیه","CA"=>"کانادا","AE"=>"امارات","SE"=>"سوئد","JP"=>"ژاپن","SG"=>"سنگاپور",_=>null }) is { } fa) { return fa; }
         try { return new System.Globalization.RegionInfo(code).DisplayName; } catch(ArgumentException) { return code; }
     }
+    public async Task ConnectSmartAsync()
+    {
+        if(IsBusy) return;
+        SelectedCountry=null;SmartMode=true;
+        if(IsConnected) await _s.Orchestrator.DisconnectAsync();
+        await ConnectAsync(new ConnectRequest {Smart=true,PreferRelay=true});
+    }
     public async Task ConnectCountryAsync(string code)
     {
         if(IsBusy || !Countries.Any(c=>c.Code==code)) { return; }

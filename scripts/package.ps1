@@ -22,6 +22,7 @@ param(
     [switch]$SkipTests,
     [string]$OutputRoot,
     [string]$AndroidSdkDirectory,
+    [string]$LoginTunnelEndpoint,
     [ValidateSet("arm64-v8a", "armeabi-v7a", "x86_64")] [string[]]$AndroidAbis,
     [ValidateSet("Lightweight", "Enhanced")] [string]$AndroidVisualProfile = 'Lightweight'
 )
@@ -132,7 +133,7 @@ try {
                 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
             }
             Invoke-Dotnet publish src\JackiVpn.Mobile\JackiVpn.Mobile.csproj -f net10.0-android -c Release --nologo -o $apkOut `
-                "-p:AndroidSdkDirectory=$AndroidSdkDirectory" "-p:JackiAbiRid=$($target.Rid)" "-p:IboxVisualProfile=$AndroidVisualProfile" "-p:JackiSigningKeyStore=$keystore" "-p:JackiSigningPasswordFile=$passwordFile"
+                "-p:AndroidSdkDirectory=$AndroidSdkDirectory" "-p:JackiAbiRid=$($target.Rid)" "-p:IboxVisualProfile=$AndroidVisualProfile" "-p:IboxLoginTunnelEndpoint=$LoginTunnelEndpoint" "-p:JackiSigningKeyStore=$keystore" "-p:JackiSigningPasswordFile=$passwordFile"
 
             $apk = Join-Path $apkOut 'com.jacki.vpn-Signed.apk'
             & $java -jar $apksigner verify $apk

@@ -110,16 +110,38 @@ public partial class HomeView : ContentView
     private void OnCountriesChanged(object? sender,EventArgs e)=>MainThread.BeginInvokeOnMainThread(RenderCountries);
     private void RenderCountries()
     {
-        CountryChoices.Children.Clear();
-        foreach(var country in _vm.Countries)
+        CountryChoices.IsVisible=_vm.HasCountryChoices;
+        LocationPicker.IsVisible=!_vm.HasCountryChoices;
+        if(!_vm.HasCountryChoices) {_countrySignature=null;CountryChoices.Children.Clear();CountryChoices.ColumnDefinitions.Clear();FitHome();return;}
+        var signature=string.Join("|",_vm.Countries.Select(c=>c.Code+":"+c.Name))+":"+_vm.SelectedCountry+":"+_vm.IsBusy;
+        if(signature==_countrySignature) return;
+        _countrySignature=signature;
+        CountryChoices.Children.Clear();CountryChoices.ColumnDefinitions.Clear();
+        SemanticProperties.SetDescription(CountryChoices,_vm.CountryPrompt);
+        void Add(string text,string description,bool selected,Func<Task> action)
         {
-            var button=new Button { Text=country.Label, FontSize=12, CornerRadius=14, HeightRequest=44, Padding=new Thickness(10,0), Margin=new Thickness(0,0,6,0), BackgroundColor=Rtl.Res(_vm.SelectedCountry==country.Code?"PrimarySoft":"Surface2"), TextColor=Rtl.Res("Text"), BorderWidth=_vm.SelectedCountry==country.Code?1.5:0, BorderColor=Rtl.Res("Primary2") };
-            SemanticProperties.SetDescription(button,country.Name);
-            button.IsEnabled=!_vm.IsBusy;
-            button.Clicked+=async(_,_)=>{ try { await _vm.ConnectCountryAsync(country.Code); } catch(Exception ex) when(ex is not OutOfMemoryException) { _vm.ReportUnexpected(ex); } };
-            CountryChoices.Children.Add(button);
+            var column=CountryChoices.ColumnDefinitions.Count;
+            CountryChoices.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var label=new Label {Text=text,FontSize=11,MaxLines=1,LineBreakMode=LineBreakMode.TailTruncation,HorizontalTextAlignment=TextAlignment.Center,VerticalOptions=LayoutOptions.Center,FontFamily="OpenSansSemibold",TextColor=Rtl.Res(selected?"Primary2":"Text2")};
+            var chip=new Border {Content=label,HeightRequest=44,Padding=new Thickness(5,0),StrokeShape=new RoundRectangle {CornerRadius=12},BackgroundColor=Rtl.Res(selected?"PrimarySoft":"Surface2"),Stroke=Rtl.Res(selected?"Primary2":"Stroke"),StrokeThickness=selected?1.5:0,IsEnabled=!_vm.IsBusy};
+            SemanticProperties.SetDescription(chip,description);
+            var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>{try {await action();}catch(Exception ex) when(ex is not OutOfMemoryException) {_vm.ReportUnexpected(ex);}};
+            chip.GestureRecognizers.Add(tap);Grid.SetColumn(chip,column);CountryChoices.Children.Add(chip);
         }
+        Add(L.IsPersian?"⚡ هوشمند":"⚡ Auto",L.Get("Home_Smart"),_vm.SelectedCountry is null && _vm.SmartMode,()=>_vm.ConnectSmartAsync());
+        foreach(var country in _vm.Countries.Take(_vm.Countries.Count>3?2:3))
+            Add(country.Label,country.Name,_vm.SelectedCountry==country.Code,()=>_vm.ConnectCountryAsync(country.Code));
+        if(_vm.Countries.Count>3) Add(L.IsPersian?"بیشتر…":"More…",_vm.CountryPrompt,false,()=>ShowCountryPickerAsync());
+        FitHome();
     }
+    private string? _countrySignature;
+    private async Task ShowCountryPickerAsync()
+    {
+        var choices=_vm.Countries.Select(c=>(c.Code,c.Label,"globe",false)).ToArray();
+        var selected=await Sheets.ActionsAsync(_vm.CountryPrompt,choices);
+        if(selected is not null) await _vm.ConnectCountryAsync(selected);
+    }
+
     private async Task ShowDetailsAsync()
     {
         if(FocusOverlay.Current is not { IsOpen:false } overlay) { return; }

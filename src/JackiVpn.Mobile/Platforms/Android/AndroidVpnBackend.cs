@@ -40,6 +40,7 @@ public sealed class AndroidVpnBackend(
     public async Task<BackendStartResult> StartAsync(BackendStartRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await Services.TelegramLoginTunnel.StopCurrentAsync().ConfigureAwait(false);
         await StopRunnerAsync().ConfigureAwait(false);
         var s = request.Settings;
         var caps = await singBox.GetCapabilitiesAsync(ct).ConfigureAwait(false);

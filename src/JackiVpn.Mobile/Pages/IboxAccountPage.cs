@@ -169,6 +169,7 @@ public sealed class IboxAccountPage : ContentPage
             {
                 var device = IboxServices.DeviceName("Android");
                 state.Text = Tx("Preparing sign-in…", "در حال آماده‌سازی ورود…");
+                await using var tunnel=await TelegramLoginTunnel.BeginAsync(_s,text=>state.Text=text,ct);
                 var c = (official ? await login.StartOfficialAsync(device, ct) : null) ?? await login.StartAsync(device, ct);
                 state.Text = c.Official
                     ? Tx("The browser opens Telegram's sign-in page. Sign in there, then come back to IBOX: it continues by itself.",
@@ -204,7 +205,7 @@ public sealed class IboxAccountPage : ContentPage
                 ct.ThrowIfCancellationRequested();
                 done(result);
             }
-            catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or OperationCanceledException or InvalidOperationException or HttpRequestException)
+            catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or OperationCanceledException or InvalidOperationException or HttpRequestException or System.IO.IOException or System.Text.Json.JsonException or JackiVpn.Cores.Hosting.CoreStartException or System.ComponentModel.Win32Exception or ArgumentException)
             {
                 login.ReportFailure(e is OperationCanceledException);
                 state.Text = e is OperationCanceledException ? Tx("Sign-in cancelled.", "ورود لغو شد.") : Security.SecretRedactor.Redact(e.Message);
@@ -320,7 +321,8 @@ public sealed class IboxAccountPage : ContentPage
 
             if (c.Nex is { Member: true } nex)
             {
-                card.Add(new Label { Text = "Nex", Style = S("Title"), FontSize = 15, Margin = new Thickness(0, 8, 0, 0) });
+                var nexBody=new VerticalStackLayout {Spacing=12};
+                nexBody.Add(Hint(Tx("Choose where Nex exits, authorize your current network, or get a config for another app.","کشور خروجی Nex را انتخاب کن، اینترنت فعلی را ثبت کن یا کانفیگ را برای برنامهٔ دیگری بگیر.")));
                 if (nex.CanPickExit)
                 {
                     var items = new List<NexExit> { new(string.Empty, Tx("Automatic", "خودکار")) };
@@ -334,12 +336,13 @@ public sealed class IboxAccountPage : ContentPage
                             _ = Act(() => _s.Ibox.Account.NexExitAsync(c.Lid, x.Backend), Tx("Exit country changed.", "کشور خروجی عوض شد."));
                         }
                     };
-                    card.Add(picker);
+                    nexBody.Add(AccountManagementPage.Section("globe",Tx("Exit country","کشور خروجی"),Tx("Changes the exit for this Nex subscription.","کشور خروجی همین اشتراک Nex را تغییر می‌دهد."),picker));
                 }
 
-                card.Add(Btn(Tx("Allow this network (L2TP / OpenVPN)", "ثبت اینترنت فعلی (L2TP / OpenVPN)"), () => Act(() => _s.Ibox.Account.NexAllowAsync(c.Lid),
+                nexBody.Add(Btn(Tx("Allow this network (L2TP / OpenVPN)", "ثبت اینترنت فعلی (L2TP / OpenVPN)"), () => Act(() => _s.Ibox.Account.NexAllowAsync(c.Lid),
                     Tx("This network's address is allowed. If it says you're on VPN, disconnect IBOX first.", "آدرس این اینترنت ثبت شد. اگر گفت به VPN وصلی، اول IBOX را قطع کن."))));
-                card.Add(Btn(Tx("Nex configs", "کانفیگ‌های Nex"), () => ShowConfigs(c.Lid, status)));
+                nexBody.Add(Btn(Tx("Nex configs", "کانفیگ‌های Nex"), () => ShowConfigs(c.Lid, status)));
+                card.Add(AccountManagementPage.Section("shield","Nex",Tx("Subscription controls","کنترل‌های اشتراک"),nexBody));
             }
 
             foreach (var r in c.Requests.Where(r => r.Pending))

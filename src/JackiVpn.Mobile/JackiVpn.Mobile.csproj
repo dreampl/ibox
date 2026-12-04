@@ -93,4 +93,7 @@
     <AndroidSigningKeyPass>file:$(JackiSigningPasswordFile)</AndroidSigningKeyPass>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(IboxLoginTunnelEndpoint)' != ''">
+    <AssemblyMetadata Include="IboxLoginTunnelEndpoint" Value="$(IboxLoginTunnelEndpoint)" />
+  </ItemGroup>
 </Project>

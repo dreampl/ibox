@@ -14,8 +14,10 @@ public sealed class AccountManagementPage : ContentPage
     private readonly Label _status = new() { LineBreakMode = LineBreakMode.WordWrap };
     private bool _family;
     private bool _appeared;
+    private View? _permissionCard;
+    private Label? _privacy;
     private AccountControl? _control;
-    private readonly Switch _allow = new();
+    private readonly ToggleSwitch _allow = new();
     public AccountManagementPage(MobileServices services)
     {
         _services = services;
@@ -23,18 +25,34 @@ public sealed class AccountManagementPage : ContentPage
         FlowDirection=L.Flow;Shell.SetNavBarIsVisible(this,true);
         var allow = _allow;
         allow.IsToggled = services.Ibox.Control?.AllowRemote == true;
-        allow.Toggled += (_, e) => { if (services.Ibox.Control is { } control) { control.AllowRemote = e.Value; } };
-        var root = new VerticalStackLayout { Padding = 20, Spacing = 12 };
-        root.Add(Text("Device names, connection status and config names are shared with your account service. Config passwords and keys are not uploaded."));
-        root.Add(Text("Allow remote control of this device")); root.Add(allow);
-        var tabs = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6 };
-        var categories=new SegmentedControl {Items=L.IsPersian?new[]{"دستگاه‌ها","Nex Family"}:new[]{"Devices","Nex Family"}};
-        categories.PropertyChanged+=async(_,e)=> {if(e.PropertyName==nameof(SegmentedControl.SelectedIndex)) {_family=categories.SelectedIndex==1;await Refresh();}};
-        tabs.Add(categories,0);Grid.SetColumnSpan(categories,2);
-        tabs.Add(Action(L.IsPersian?"تازه‌سازی":"Refresh", Refresh), 2); root.Add(tabs);
-        root.Add(Action("Phone notification bridge", async () => await Navigation.PushAsync(new PhoneSharingPage(_services))));
-        root.Add(_status); root.Add(_body); Content = new ScrollView { Content = root };
+        allow.PropertyChanged += (_, e) => { if(e.PropertyName==nameof(ToggleSwitch.IsToggled) && services.Ibox.Control is { } control) control.AllowRemote=allow.IsToggled; };
+        var root = new VerticalStackLayout { Padding = new Thickness(20,12,20,32), Spacing = 16 };
+        root.Add(new PageHeading {Title=Tx("Account control","کنترل حساب"),Subtitle=Tx("Your devices, connection access and Nex Family","دستگاه‌ها، دسترسی اتصال و خانوادهٔ Nex")});
+        var categories=new SegmentedControl {Items=L.IsPersian?new[]{"دستگاه‌ها","خانوادهٔ Nex"}:new[]{"Devices","Nex Family"}};
+        categories.PropertyChanged+=async(_,e)=> {if(e.PropertyName==nameof(SegmentedControl.SelectedIndex)) {_family=categories.SelectedIndex==1;if(_permissionCard is not null)_permissionCard.IsVisible=!_family;if(_privacy is not null)_privacy.IsVisible=!_family;await Refresh();}};
+        root.Add(categories);
+        var permission=new Grid {ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)},ColumnSpacing=12};
+        permission.Add(new VerticalStackLayout {Spacing=4,Children={Text(Tx("Allow remote connection control","اجازهٔ کنترل از راه دور"),true),Text(Tx("Other devices on your account can connect or disconnect this device. Turn this off to keep control here.","دستگاه‌های دیگر حسابت می‌توانند اتصال این دستگاه را روشن یا خاموش کنند. با خاموش‌کردنش، کنترل فقط روی همین دستگاه می‌ماند."))}});
+        permission.Add(allow,1);
+        _permissionCard=Section("shield",Tx("Access on this device","دسترسی این دستگاه"),Tx("Only devices signed into your account","فقط دستگاه‌های واردشده به حساب خودت"),permission);root.Add(_permissionCard);
+        var toolbar=new Grid {ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)},ColumnSpacing=8};
+        _privacy=Text(Tx("Connection details sync; config secrets stay on each device.","وضعیت اتصال همگام می‌شود؛ رمز کانفیگ روی دستگاه می‌ماند."));toolbar.Add(_privacy);
+        toolbar.Add(Action("Refresh",Refresh),1);root.Add(toolbar);
+        _status.SetDynamicResource(Label.StyleProperty,"Caption");root.Add(_status);root.Add(_body);
+        root.Add(Section("phone",Tx("Phone notifications","اعلان‌های گوشی"),Tx("Optional link to IBAR on your computer","پل اختیاری به IBAR روی کامپیوتر"),Action("Phone notification bridge",async()=>await Navigation.PushAsync(new PhoneSharingPage(_services)))));
+        Content = new ScrollView { Content = root };
     }
+    private static string Tx(string en,string fa)=>L.IsPersian?fa:en;
+    internal static Border Section(string icon,string title,string detail,View body)
+    {
+        var mark=new Icon {Name=icon,Size=24};mark.SetDynamicResource(Icon.ColorProperty,"Primary2");
+        var badge=new Border {Content=mark,Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["IconTile"]};
+        badge.Loaded+=async(_,_)=>{if(!Motion.Reduced){mark.Scale=.85;await mark.ScaleToAsync(1,260,Easing.CubicOut);}};
+        var header=new Grid {ColumnDefinitions={new(GridLength.Auto),new(GridLength.Star)},ColumnSpacing=12};header.Add(badge);
+        header.Add(new VerticalStackLayout {Spacing=3,Children={Text(title,true),Text(detail)}},1);
+        return new SurfaceCard {Margin=0,Content=new VerticalStackLayout {Spacing=16,Children={header,body}}};
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -58,90 +76,123 @@ public sealed class AccountManagementPage : ContentPage
         if (_control is not null) { _control.Changed += Changed; _allow.IsToggled = _control.AllowRemote; }
     }
     private void Changed(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(() => { if (!_family) { Devices(); } });
+    private int _refreshVersion;
     private async Task Refresh()
     {
+        var version=++_refreshVersion;var family=_family;
         await Run(async () =>
         {
-            if (!_services.Ibox.SignedIn || _services.Ibox.Control is not { } control) { _status.Text = "Sign in with Telegram first."; return; }
-            if (_family) { var result = await control.FamilyAsync(); Require(result); Families(result); }
-            else { await control.RefreshAsync(); Devices(); }
+            if (!_services.Ibox.SignedIn || _services.Ibox.Control is not { } control) { _status.Text = Tx("Sign in with Telegram to manage your devices and family.","برای مدیریت دستگاه‌ها و خانواده، اول با تلگرام وارد شو."); return; }
+            if (family) { var result = await control.FamilyAsync(); Require(result); if(version==_refreshVersion) Families(result); }
+            else { await control.RefreshAsync(); if(version==_refreshVersion) Devices(); }
         });
     }
     private void Devices()
     {
-        _body.Clear();
-        if (_services.Ibox.Control is not { } control) { return; }
-        _status.Text = control.Problem ?? "";
-        if (control.Devices.Count == 0) { _body.Add(Text("No account devices reported yet.")); }
-        foreach (var device in control.Devices)
+        if(_services.Ibox.Control is not { } control) return;
+        var signature=string.Join("|",control.Devices.Select(d=>d.Sid+d.Detail+d.RemoteAllowed+d.ConnectedSince+d.LastCommandResult+string.Join(",",d.Configs.Select(c=>c.Id+c.Name))));
+        if(signature==_deviceSignature && !_familyRendered) return;
+        _deviceSignature=signature;_familyRendered=false;_body.Clear();
+        _status.Text=control.Problem??Tx($"{control.Devices.Count} devices · {control.Devices.Count(d=>d.Online)} online",$"{control.Devices.Count} دستگاه · {control.Devices.Count(d=>d.Online)} آنلاین");
+        if(control.Devices.Count==0) {_body.Add(Section("devices",Tx("No devices yet","هنوز دستگاهی ثبت نشده"),Tx("Sign into IBOX on another device with the same Telegram account.","روی دستگاه دیگر با همین حساب تلگرام وارد IBOX شو."),Text(Tx("Devices appear here after syncing.","بعد از همگام‌سازی، دستگاه‌ها همین‌جا نمایش داده می‌شوند."))));}
+        foreach(var device in control.Devices)
         {
-            var card = new VerticalStackLayout { Spacing = 8, Padding = 14 };
-            card.Add(Text(device.Name + (device.Me ? " · This device" : ""), true)); card.Add(Text(device.Tooltip));
-            if (!device.Me)
+            var details=new VerticalStackLayout {Spacing=12};
+            var state=Tx(device.Online?(device.Connected?"VPN connected":"Online · VPN off"):"Offline",device.Online?(device.Connected?"VPN متصل است":"آنلاین · VPN خاموش"):"آفلاین");
+            var badge=Text(state,true);badge.FontSize=13;badge.SetDynamicResource(Label.TextColorProperty,device.Connected?"Success":"Text2");details.Add(badge);
+            details.Add(Text(Tx("Current config: ","کانفیگ فعلی: ")+(device.ProfileName??Tx("None","انتخاب نشده"))));
+            if(device.ConnectedSince is {} since && device.Connected) details.Add(Text(Tx("Connected since ","شروع اتصال: ")+since.ToLocalTime().ToString("g",CultureInfo.CurrentCulture)));
+            if(device.Me) details.Add(Text(Tx("This is the device you're using. Manage its VPN from Home.","این همان دستگاهی است که الان استفاده می‌کنی. اتصالش را از صفحهٔ خانه کنترل کن.")));
+            else
             {
-                var picker = new Picker { Title = "Config on device", ItemsSource = device.Configs.Select(c => c.Name).ToArray(), SelectedIndex = Math.Max(0, device.Configs.ToList().FindIndex(c => c.Id == device.ProfileId)) };
-                card.Add(picker);
-                var connect = Action("Connect config", async () => { if (picker.SelectedIndex >= 0 && picker.SelectedIndex < device.Configs.Count) { Require(await control.CommandAsync(device.Sid, "connect", device.Configs[picker.SelectedIndex].Id)); _status.Text = "Command queued. Waiting for device status."; } });
-                var disconnect = Action("Disconnect", async () => { Require(await control.CommandAsync(device.Sid, "disconnect")); _status.Text = "Command queued. Waiting for device status."; });
-                connect.IsEnabled = disconnect.IsEnabled = device.Online && device.RemoteAllowed;
-                card.Add(connect); card.Add(disconnect);
-                card.Add(Action("Sign out device", async () => { if (await DisplayAlertAsync("Sign out device", "Remove " + device.Name + " from this account?", "Sign out", "Cancel")) { Require(await _services.Ibox.Account.SessionsAsync(device.Sid)); await control.RefreshAsync(); } }));
-                if (!device.RemoteAllowed) { card.Add(Text("Enable remote control on that device first.")); }
+                var picker=new Picker {Title=Tx("Choose a config on this device","یک کانفیگ روی این دستگاه انتخاب کن"),ItemsSource=device.Configs.Select(c=>c.Name).ToArray(),SelectedIndex=device.Configs.ToList().FindIndex(c=>c.Id==device.ProfileId)};
+                details.Add(new SurfaceCard {IsInset=true,Content=new VerticalStackLayout {Spacing=4,Children={Text(Tx("Remote VPN connection","اتصال VPN از راه دور"),true),Text(Tx("Choose a config saved on this device, then connect. Disconnect only stops its VPN; the account stays signed in.","کانفیگ ذخیره‌شده روی این دستگاه را انتخاب کن و «اتصال» بزن. «قطع اتصال» فقط VPN را خاموش می‌کند و حساب وارد می‌ماند.")),picker}}});
+                var connect=Action("Connect config",async()=>{if(picker.SelectedIndex<0 || picker.SelectedIndex>=device.Configs.Count){_status.Text=Tx("Choose a config first.","اول کانفیگ را انتخاب کن.");return;}Require(await control.CommandAsync(device.Sid,"connect",device.Configs[picker.SelectedIndex].Id));_status.Text=Tx("Command sent; waiting for confirmation.","فرمان ارسال شد؛ منتظر تأیید دستگاه هستیم.");});
+                var disconnect=Action("Disconnect",async()=>{Require(await control.CommandAsync(device.Sid,"disconnect"));_status.Text=Tx("Disconnect sent; waiting for confirmation.","فرمان قطع ارسال شد؛ منتظر تأیید دستگاه هستیم.");});
+                connect.IsEnabled=disconnect.IsEnabled=device.Online && device.RemoteAllowed;
+                var actions=new Grid {ColumnDefinitions={new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8};actions.Add(connect);actions.Add(disconnect,1);details.Add(actions);
+                if(!device.Online) details.Add(Text(Tx("This device is offline. Connection commands need it to be online.","دستگاه آفلاین است؛ برای اجرای فرمان اتصال باید آنلاین شود.")));
+                else if(!device.RemoteAllowed) details.Add(Text(Tx("Enable remote control in IBOX on that device first.","ابتدا «کنترل از راه دور» را در IBOX همان دستگاه روشن کن.")));
+                if(device.LastCommandResult is {Length:>0} result) details.Add(Text(Tx("Last command: ","نتیجهٔ آخرین فرمان: ")+CommandResult(result)));
+                details.Add(Action("Sign out device",async()=>{if(await DisplayAlertAsync(Tx("Sign out device","خروج دستگاه"),Tx("Sign out ","دستگاه ")+device.Name+Tx(" from this account?"," از این حساب خارج شود؟"),Tx("Sign out","خروج"),Tx("Cancel","انصراف"))){Require(await _services.Ibox.Account.SessionsAsync(device.Sid));await control.RefreshAsync();}}));
             }
-            _body.Add(Card(card));
+            _body.Add(Section(device.Platform=="Android"?"phone":"devices",device.Name+(device.Me?Tx(" · This device"," · همین دستگاه"):""),device.Platform,details));
         }
     }
+    private string? _deviceSignature;
+    private bool _familyRendered;
+    private static string CommandResult(string result)=>result switch {"done"=>Tx("Applied","انجام شد"),"received"=>Tx("Received","دریافت شد"),"connection_failed"=>Tx("Connection failed","اتصال ناموفق بود"),"rejected"=>Tx("Not permitted","اجازهٔ اجرا داده نشد"),_=>Tx("Could not complete","انجام نشد")};
+
     private void Families(ApiResult response)
     {
-        _body.Clear();
+        _body.Clear();_familyRendered=true;
         var families = (response.Body?["families"] as JsonArray ?? []).OfType<JsonObject>().ToArray();
-        if (families.Length == 0) { _body.Add(Text("No Nex Family is linked to this account.")); }
+        _status.Text=Tx($"{families.Length} linked families",$"{families.Length} خانوادهٔ متصل");
+        if (families.Length == 0) { _body.Add(Section("user",Tx("Your Nex Family","خانوادهٔ Nex تو"),Tx("No family is linked to this account.","هنوز خانواده‌ای به این حساب متصل نیست."),Text(Tx("Ask your provider to enable Family access. Available actions follow your assigned permissions.","از پشتیبانی بخواه دسترسی خانواده را فعال کند. کنترل‌ها مطابق مجوز حسابت نمایش داده می‌شوند.")))); }
         foreach (var family in families)
         {
             var id = family["id"]?.ToString() ?? "";
             var permissions = family["permissions"] as JsonObject ?? new JsonObject();
             var manage = permissions["manage"]?.GetValue<bool>() == true;
-            var card = new VerticalStackLayout { Spacing = 10, Padding = 14 };
-            card.Add(Text(family["name"]?.ToString() ?? "Family", true));
-            card.Add(Text($"{Volume(family["used"])} used / {Volume(family["total"], true)} · Head: {family["owner"]}"));
-            if (manage) { card.Add(Action("Rename family", async () => { var name = await DisplayPromptAsync("Family name", "Name:", initialValue: family["name"]?.ToString()); if (!string.IsNullOrWhiteSpace(name)) { await Family(new { action = "rename", id, name }); } })); }
+            var card = new VerticalStackLayout { Spacing = 12 };
+            card.Add(Text(manage?Tx("You manage this family","مدیریت این خانواده با توست"):Tx("Member access · view only","دسترسی عضو · فقط مشاهده"),true));
+            card.Add(Text(Tx("Family usage: ","مصرف خانواده: ")+Volume(family["used"])+" / "+Volume(family["total"],true)+Tx(" · Owner: "," · سرپرست: ")+family["owner"]));
+            if (manage) { card.Add(Action("Rename family", async () => { var name = await DisplayPromptAsync(Tx("Family name","نام خانواده"), Tx("Name:","نام:"), initialValue: family["name"]?.ToString()); if (!string.IsNullOrWhiteSpace(name)) { await Family(new { action = "rename", id, name }); } })); }
             foreach (var member in (family["members"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 var key = member["key"]?.ToString() ?? "";
-                card.Add(Text(member["username"]?.ToString() ?? key, true));
-                card.Add(Text($"{Volume(member["used"])} used · Cap: {Volume(member["cap"], true)}"));
+                var memberBody=new VerticalStackLayout {Spacing=10};
+                memberBody.Add(Text(member["username"]?.ToString() ?? key, true));
+                memberBody.Add(Text(Tx("Used: ","مصرف: ")+Volume(member["used"])+Tx(" · Limit: "," · سقف: ")+Volume(member["cap"],true)));
+                if(double.TryParse(member["cap"]?.ToString(),out var capBytes) && capBytes>0 && double.TryParse(member["used"]?.ToString(),out var usedBytes)) memberBody.Add(new ProgressBar {Progress=Math.Clamp(usedBytes/capBytes,0,1)});
                 if (manage)
                 {
-                    card.Add(Action("Copy subscription link", () => Family(new { action = "member_link", id, username = key })));
-                    card.Add(Action("Set cap", async () => { var value = await DisplayPromptAsync("Member cap", "GB (0 = no member cap):", keyboard: Keyboard.Numeric); if (value is not null) { var cap = AccountInput.Gigabytes(value, allowZero: true); await Family(new { action = "cap", id, username = key, cap_gb = cap }); } }));
-                    if (member["owner"]?.GetValue<bool>() != true) { card.Add(Action("Remove member", async () => { if (await DisplayAlertAsync("Remove member", "Remove " + key + " from this family?", "Remove", "Cancel")) { await Family(new { action = "remove", id, username = key }); } })); }
+                    memberBody.Add(Text(Tx("Copy the link to set up another device. A usage limit applies to this member, not the whole family.","با کپی لینک، دستگاه دیگری را تنظیم کن. سقف مصرف فقط برای همین عضو است، نه کل خانواده.")));
+                    memberBody.Add(Action("Copy subscription link", () => Family(new { action = "member_link", id, username = key })));
+                    memberBody.Add(Action("Set cap", async () => { var value = await DisplayPromptAsync(Tx("Member cap","سقف مصرف عضو"), Tx("GB (0 = no member cap):","حجم به گیگابایت؛ صفر یعنی بدون سقف اختصاصی:"), keyboard: Keyboard.Numeric); if (value is not null) { var cap = AccountInput.Gigabytes(value, allowZero: true); await Family(new { action = "cap", id, username = key, cap_gb = cap }); } }));
+                    if (member["owner"]?.GetValue<bool>() != true) { memberBody.Add(Action("Remove member", async () => { if (await DisplayAlertAsync(Tx("Remove member","حذف عضو"), Tx("Remove ","عضو ")+key+Tx(" from this family?"," از خانواده حذف شود؟"),Tx("Remove","حذف"),Tx("Cancel","انصراف"))) { await Family(new { action = "remove", id, username = key }); } })); }
                 }
+                card.Add(new SurfaceCard {IsInset=true,Content=memberBody});
             }
             if (manage)
             {
-                card.Add(Action("Add my Nex account", async () => { var username = await DisplayPromptAsync("Add member", "Nex username linked to your Telegram account:"); if (!string.IsNullOrWhiteSpace(username)) { await Family(new { action = "add", id, username }); } }));
+                card.Add(Action("Add my Nex account", async () => { var username = await DisplayPromptAsync(Tx("Add member","افزودن عضو"), Tx("Nex username linked to your Telegram account:","نام کاربری Nex متصل به تلگرام خودت:")); if (!string.IsNullOrWhiteSpace(username)) { await Family(new { action = "add", id, username }); } }));
                 if (permissions["create_account"]?.GetValue<bool>() == true)
                 {
-                    var backend = new Picker { Title = "Country / backend", ItemsSource = (permissions["backends"] as JsonArray ?? []).Select(x => x?.ToString() ?? "").ToArray(), SelectedIndex = 0 }; card.Add(backend);
-                    card.Add(Action("Create family account", async () => { var value = await DisplayPromptAsync("Create account", "Volume in GB (within your provider's grant):", keyboard: Keyboard.Numeric); if (value is not null) { var cap = AccountInput.Gigabytes(value, allowZero: false); await Family(new { action = "create_account", id, backend = backend.SelectedItem?.ToString(), cap_gb = cap }); } }));
+                    var backend = new Picker { Title = Tx("Country / backend","کشور سرویس"), ItemsSource = (permissions["backends"] as JsonArray ?? []).Select(x => x?.ToString() ?? "").ToArray(), SelectedIndex = 0 }; card.Add(backend);
+                    card.Add(Action("Create family account", async () => { var value = await DisplayPromptAsync(Tx("Create account","ساخت حساب"), Tx("Volume in GB (within your provider's grant):","حجم به گیگابایت، در محدودهٔ مجوز سرویس‌دهنده:"), keyboard: Keyboard.Numeric); if (value is not null) { var cap = AccountInput.Gigabytes(value, allowZero: false); await Family(new { action = "create_account", id, backend = backend.SelectedItem?.ToString(), cap_gb = cap }); } }));
                 }
-                else { card.Add(Text("New account creation requires your provider's permission.")); }
+                else { card.Add(Text(Tx("Your provider must allow creating accounts. You can still manage existing members.","ساخت حساب جدید نیاز به اجازهٔ سرویس‌دهنده دارد؛ اعضای موجود همچنان قابل مدیریت هستند."))); }
             }
-            _body.Add(Card(card));
+            _body.Add(Section("user",family["name"]?.ToString()??Tx("Nex Family","خانوادهٔ Nex"),Tx("Shared usage and member access","مصرف مشترک و دسترسی اعضا"),card));
         }
     }
-    private async Task Family(object request) { var result = await _services.Ibox.Control!.FamilyAsync(request); Require(result); if (result.Body?["link"]?.ToString() is { Length: > 0 } link) { await Clipboard.Default.SetTextAsync(link); _status.Text = "Subscription link copied."; } else { Families(result); _status.Text = "Family updated."; } }
+    private async Task Family(object request) { var result = await _services.Ibox.Control!.FamilyAsync(request); Require(result); if (result.Body?["link"]?.ToString() is { Length: > 0 } link) { await Clipboard.Default.SetTextAsync(link); _status.Text = Tx("Subscription link copied.","لینک اشتراک کپی شد."); } else { Families(result); _status.Text = Tx("Family updated.","خانواده به‌روز شد."); } }
     private async Task Run(Func<Task> work) { try { await work(); } catch (Exception e) when (e is not OutOfMemoryException) { _status.Text = JackiVpn.Security.SecretRedactor.Redact(e.Message); } }
-    private Button Action(string label, Func<Task> work)
+    private View Action(string label, Func<Task> work)
     {
-        var button = new Button { Text = label };
-        button.Clicked += async (_, _) => { button.IsEnabled = false; try { await Run(work); } finally { button.IsEnabled = true; } }; return button;
+        var caption=Caption(label);
+        if(label=="Refresh")
+        {
+            var refresh=new Border {Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["IconAction"],Content=new Icon {Name="refresh",Size=20}};
+            SemanticProperties.SetDescription(refresh,caption);
+            var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>{refresh.IsEnabled=false;try {await Run(work);}finally {refresh.IsEnabled=true;}};refresh.GestureRecognizers.Add(tap);return refresh;
+        }
+        var button=new Button {Text=caption,FontSize=13,HorizontalOptions=LayoutOptions.Fill,Padding=new Thickness(42,8)};
+        var icon=new Icon {Name=label switch {"Refresh"=>"refresh","Connect config"=>"power","Disconnect"=>"power","Sign out device"=>"logout","Copy subscription link"=>"copy","Set cap"=>"chart","Remove member"=>"trash","Rename family"=>"edit","Phone notification bridge"=>"phone",_=>"plus"},Size=18,InputTransparent=true,HorizontalOptions=L.IsPersian?LayoutOptions.End:LayoutOptions.Start,Margin=new Thickness(12,0),VerticalOptions=LayoutOptions.Center};
+        var row=new Grid {FlowDirection=FlowDirection.LeftToRight,Children={button,icon}};button.FlowDirection=L.Flow;
+        button.Clicked+=async(_,_)=>{row.IsEnabled=false;try {if(!Motion.Reduced) {icon.Scale=.85;_ = icon.ScaleToAsync(1,230,Easing.CubicOut);}await Run(work);}finally {row.IsEnabled=true;}};
+        SemanticProperties.SetDescription(button,caption);return row;
     }
+    private static string Caption(string key)=>key switch
+    {
+        "Refresh"=>Tx("Refresh","تازه‌سازی"),"Phone notification bridge"=>Tx("Set up phone link","تنظیم پل گوشی"),
+        "Connect config"=>Tx("Connect","اتصال"),"Disconnect"=>Tx("Disconnect","قطع اتصال"),"Sign out device"=>Tx("Sign out device","خروج دستگاه"),
+        "Copy subscription link"=>Tx("Copy subscription","کپی لینک اشتراک"),"Set cap"=>Tx("Set usage limit","تعیین سقف مصرف"),"Remove member"=>Tx("Remove member","حذف عضو"),
+        "Rename family"=>Tx("Rename family","تغییر نام خانواده"),"Add my Nex account"=>Tx("Add existing account","افزودن حساب موجود"),"Create family account"=>Tx("Create account","ساخت حساب جدید"),_=>key
+    };
     private static Label Text(string value, bool heading = false) => new() { Text = value, LineBreakMode = LineBreakMode.WordWrap, FontAttributes = heading ? FontAttributes.Bold : FontAttributes.None, FontSize = heading ? 17 : 13 };
-    private static Border Card(View body)
-    {
-        return new SurfaceCard {Content=body};
-    }
+
     private static void Require(ApiResult result) { if (!result.Ok) { throw new InvalidOperationException(result.Error); } }
-    private static string Volume(JsonNode? value, bool unlimited = false) => long.TryParse(value?.ToString(), out var bytes) ? bytes == 0 && unlimited ? "∞" : $"{bytes / 1073741824d:0.##} GB" : "Not reported";
+    private static string Volume(JsonNode? value, bool unlimited = false) => long.TryParse(value?.ToString(), out var bytes) ? bytes == 0 && unlimited ? "∞" : $"{bytes / 1073741824d:0.##} GB" : Tx("Not reported","گزارش نشده");
 }
