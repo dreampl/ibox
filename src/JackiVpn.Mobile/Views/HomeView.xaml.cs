@@ -173,12 +173,14 @@ public partial class HomeView : ContentView
     {
         try
         {
+            if (!_vm.IsConnected && !_vm.IsBusy) { Globe.SetState(PowerVisual.Busy, null); }
             await _vm.ToggleCommand.ExecuteAsync(null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _vm.ReportUnexpected(ex);
         }
+        finally { Globe.SetState(_vm.PowerVisual, _vm.IsConnected ? _vm.CountryCode : null); }
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -186,7 +188,7 @@ public partial class HomeView : ContentView
         switch (e.PropertyName)
         {
             case nameof(HomeViewModel.CountryCode) or nameof(HomeViewModel.IsConnected):
-                Globe.SetCountry(_vm.IsConnected?_vm.CountryCode:null); break;
+                Globe.SetState(_vm.PowerVisual,_vm.IsConnected?_vm.CountryCode:null); break;
             case nameof(HomeViewModel.IsBusy) or nameof(HomeViewModel.SelectedCountry): RenderCountries(); break;
             case nameof(HomeViewModel.PowerVisual) or nameof(HomeViewModel.AccentGradient):
                 Apply(animate: true);
@@ -222,7 +224,7 @@ public partial class HomeView : ContentView
 
     private void Apply(bool animate)
     {
-        Globe.SetCountry(_vm.IsConnected?_vm.CountryCode:null);
+        Globe.SetState(_vm.PowerVisual,_vm.IsConnected?_vm.CountryCode:null);
         var look = (_vm.PowerVisual, _vm.AccentGradient);
         if (animate && look == _look)
         {

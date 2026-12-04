@@ -47,3 +47,13 @@ The power control adds a touch ripple, a breathing blue aura, moving face contou
 Country focus was exercised with synthetic NL, US, JP and unknown-country inputs through an excluded debug harness; this does not represent a live VPN connection. The normal emulator APK excludes that harness.
 
 Final Android debug build: zero warnings and errors. The frameless light-blue power control was checked at 360×640 dp and the normal emulator viewport. With system animations disabled, the country-focus timer stayed stopped. Animation scales were restored for the review handoff.
+
+## Cinematic connection revision
+
+Power taps start the globe immediately while permission/connection work is pending. The camera accelerates into rotation with an expanding atmosphere, travelling rim light and outgoing wave. A successful connection captures the current camera and takes a 3.4-second smooth arrival to the verified country. Its blue location aura keeps pulsing after arrival. Failed/cancelled attempts return to idle and remove the marker. Country changes never reset the camera abruptly.
+
+Land coordinates are converted to unit vectors once; each rendered frame uses a single rotation basis instead of trigonometry per land dot. Rendering is suspended when home or the app is inactive. Reduced motion uses a static destination.
+
+Validation: seven focused motion tests passed, covering continuity, duplicate busy updates, short-route arrival after long waits, reduced motion, disconnect and missing countries. Android emulator screenshots and a 12-second video exercise a synthetic busy-to-NL sequence, not a live VPN. Background and reduced-motion checks both left the globe timer stopped. Local preview artifacts: C:/IBOX-artifacts/cinematic-2026-12-04.
+
+Signed phone artifact: `C:/IBOX-artifacts/cinematic-2026-12-04/release/2.3.11/IBOX-2.3.11-android-arm64-v8a.apk` (com.jacki.vpn, versionCode 20311, minimum Android 10). APK signature verification passed. SHA-256: `66e2e01063403ba77a40b5ec45cb1117d4fe9f9890c71338e47ac6cb0cd5e08f`. No public release was published.
