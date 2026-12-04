@@ -6,11 +6,6 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace JackiVpn.Mobile.Views;
 
-/// <summary>
-/// Home: timer and exit IP above a power button that carries the state (ripples while connecting, a luminous core
-/// once connected, magenta for gaming and sky blue for streaming), and one compact card with location and live
-/// numbers — everything at a glance without scrolling.
-/// </summary>
 public partial class HomeView : ContentView
 {
     private readonly HomeViewModel _vm;
@@ -25,8 +20,13 @@ public partial class HomeView : ContentView
     {
         InitializeComponent();
         BindingContext = _vm = vm;
+        DownloadValue.HorizontalTextAlignment=UploadValue.HorizontalTextAlignment=L.IsPersian?TextAlignment.End:TextAlignment.Start;
         vm.ServerPickerRequested = ShowServerPickerAsync;
         Power.Tapped += OnPowerTapped;
+        HoldGesture.Attach(InfoCard,ShowDetailsAsync);
+        SizeChanged+=(_,_)=>FitHome();
+        SemanticProperties.SetHint(InfoCard,L.IsPersian?"برای جزئیات کامل نگه دارید":"Hold for full server details");
+
 #if ANDROID
         // Equal-width digits: the centred timer must not wobble sideways as the seconds change.
         BigText.HandlerChanged += (_, _) =>
@@ -44,17 +44,68 @@ public partial class HomeView : ContentView
             RefreshAvatar();
             AttachDeviceControl();
             vm.PropertyChanged += OnChanged;
+            vm.CountriesChanged+=OnCountriesChanged;
             _wasConnected = vm.IsConnected;
             _hadActivity = vm.HasActivity;
             Apply(animate: false);
+            RenderCountries();
         };
         Unloaded += (_, _) =>
         {
             _viewLoaded = false;
             vm.PropertyChanged -= OnChanged;
+            vm.CountriesChanged-=OnCountriesChanged;
             if (Services.MobileServices.Instance is { } s) { s.Ibox.AvatarChanged -= OnAvatarChanged; s.Ibox.ControlAttached -= OnControlAttached; }
             if (_deviceControl is not null) { _deviceControl.Changed -= OnDevicesChanged; _deviceControl = null; }
         };
+    }
+
+    public void SetActive(bool active) { Power.SetActive(active);_vm.SetVisible(active); }
+    private void FitHome()
+    {
+        var shortScreen=Height>0 && Height<740;
+        var compact=Height>0 && Height<620;
+        Power.WidthRequest=Power.HeightRequest=compact?112:shortScreen?164:204;
+        StatusIcon.IsVisible=!compact;
+        Hero.Spacing=shortScreen?4:8;
+        BigText.FontSize=compact?30:shortScreen?34:39;
+        HomeLayout.RowSpacing=shortScreen?8:12;
+    }
+    private async void OnLocationTapped(object? sender,TappedEventArgs e)
+    {
+        try
+        {
+        if(_vm.Countries.Count>1)
+        {
+            var choices=_vm.Countries.Select(c=>(c.Code,c.Label,"globe",false)).ToArray();
+            var selected=await Sheets.ActionsAsync(_vm.CountryPrompt,choices);
+            if(selected is not null && _vm.Countries.Any(c=>c.Code==selected)) {await _vm.ConnectCountryAsync(selected);}
+        }
+        else {await ShowServerPickerAsync();}
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException) {_vm.ReportUnexpected(ex);}
+    }
+    public Task AppearAsync() => _vm.RefreshCountriesAsync();
+    private void OnCountriesChanged(object? sender,EventArgs e)=>MainThread.BeginInvokeOnMainThread(RenderCountries);
+    private void RenderCountries()
+    {
+        CountryChoices.Children.Clear();
+        foreach(var country in _vm.Countries)
+        {
+            var button=new Button { Text=country.Label, FontSize=12, CornerRadius=14, HeightRequest=44, Padding=new Thickness(10,0), Margin=new Thickness(0,0,6,0), BackgroundColor=Rtl.Res(_vm.SelectedCountry==country.Code?"PrimarySoft":"Surface2"), TextColor=Rtl.Res("Text"), BorderWidth=_vm.SelectedCountry==country.Code?1.5:0, BorderColor=Rtl.Res("Primary2") };
+            SemanticProperties.SetDescription(button,country.Name);
+            button.IsEnabled=!_vm.IsBusy;
+            button.Clicked+=async(_,_)=>{ try { await _vm.ConnectCountryAsync(country.Code); } catch(Exception ex) when(ex is not OutOfMemoryException) { _vm.ReportUnexpected(ex); } };
+            CountryChoices.Children.Add(button);
+        }
+    }
+    private async Task ShowDetailsAsync()
+    {
+        if(FocusOverlay.Current is not { IsOpen:false } overlay) { return; }
+        CardContents.Children.Remove(InfoDetails);InfoDetails.IsVisible=true;InfoDetails.BindingContext=_vm;
+        var scroll=new ScrollView { Content=InfoDetails, MaximumHeightRequest=Math.Max(220,Height*.65) };
+        try { await overlay.ShowAsync(scroll); }
+        finally { scroll.Content=null;InfoDetails.IsVisible=false;CardContents.Children.Add(InfoDetails); }
     }
 
     private void OnControlAttached(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(AttachDeviceControl);
@@ -113,6 +164,7 @@ public partial class HomeView : ContentView
     {
         switch (e.PropertyName)
         {
+            case nameof(HomeViewModel.IsBusy) or nameof(HomeViewModel.SelectedCountry): RenderCountries(); break;
             case nameof(HomeViewModel.PowerVisual) or nameof(HomeViewModel.AccentGradient):
                 Apply(animate: true);
                 break;
@@ -157,19 +209,11 @@ public partial class HomeView : ContentView
         var accent = _vm.AccentColor;
         Power.SetState(_vm.PowerVisual, _vm.AccentGradient, accent, animate);
         Pages.MainNav.Current?.SetPower(_vm.PowerVisual, _vm.AccentGradient, accent);
-        var tint = _vm.IsConnected ? accent : Color.FromArgb("#5B6CFF");
-        HorizonRim.Stroke = new SolidColorBrush(tint.WithAlpha(0.35f));
-        Horizon.Fill = new RadialGradientBrush(new GradientStopCollection
-        {
-            new(Colors.Transparent, 0.62f),
-            new(tint.WithAlpha(_vm.IsConnected ? 0.26f : 0.18f), 0.71f),
-            new(tint.WithAlpha(0.06f), 0.78f),
-            new(Colors.Transparent, 0.9f),
-        }, new Point(0.5, 1), 0.75);
         ActivityTag.Stroke = new SolidColorBrush(accent.WithAlpha(0.6f));
         ActivityIcon.Color = accent;
         ActivityLabel.TextColor = accent;
-        StatusIcon.Color = accent;
+        StatusIcon.Color = Rtl.Res("Primary2");
+        StatusIcon.Name=_vm.IsConnected?"check":"shield";
 
         var connected = _vm.IsConnected;
         if (animate && !Motion.Reduced)

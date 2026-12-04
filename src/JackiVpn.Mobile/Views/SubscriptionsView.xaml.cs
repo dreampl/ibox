@@ -30,7 +30,7 @@ public partial class SubscriptionsView : ContentView
         _ = Motion.StretchAsync(SyncButton);
         try
         {
-            await Shell.Current.GoToAsync("ecosystem");
+            await JackiVpn.Mobile.Services.PageNavigation.OpenAsync("ecosystem");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

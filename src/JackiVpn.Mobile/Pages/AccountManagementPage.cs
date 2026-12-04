@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using JackiVpn.Application.Account;
 using JackiVpn.Mobile.Services;
+using JackiVpn.Mobile.Controls;
+using JackiVpn.Mobile.Localization;
 
 namespace JackiVpn.Mobile.Pages;
 
@@ -17,7 +19,8 @@ public sealed class AccountManagementPage : ContentPage
     public AccountManagementPage(MobileServices services)
     {
         _services = services;
-        Title = "Devices & Nex Family";
+        Title = L.IsPersian?"دستگاه‌ها و خانواده":"Devices & Nex Family";
+        FlowDirection=L.Flow;Shell.SetNavBarIsVisible(this,true);
         var allow = _allow;
         allow.IsToggled = services.Ibox.Control?.AllowRemote == true;
         allow.Toggled += (_, e) => { if (services.Ibox.Control is { } control) { control.AllowRemote = e.Value; } };
@@ -25,9 +28,10 @@ public sealed class AccountManagementPage : ContentPage
         root.Add(Text("Device names, connection status and config names are shared with your account service. Config passwords and keys are not uploaded."));
         root.Add(Text("Allow remote control of this device")); root.Add(allow);
         var tabs = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6 };
-        tabs.Add(Action("Devices", async () => { _family = false; await Refresh(); }), 0);
-        tabs.Add(Action("Nex Family", async () => { _family = true; await Refresh(); }), 1);
-        tabs.Add(Action("Refresh", Refresh), 2); root.Add(tabs);
+        var categories=new SegmentedControl {Items=L.IsPersian?new[]{"دستگاه‌ها","Nex Family"}:new[]{"Devices","Nex Family"}};
+        categories.PropertyChanged+=async(_,e)=> {if(e.PropertyName==nameof(SegmentedControl.SelectedIndex)) {_family=categories.SelectedIndex==1;await Refresh();}};
+        tabs.Add(categories,0);Grid.SetColumnSpan(categories,2);
+        tabs.Add(Action(L.IsPersian?"تازه‌سازی":"Refresh", Refresh), 2); root.Add(tabs);
         root.Add(Action("Phone notification bridge", async () => await Navigation.PushAsync(new PhoneSharingPage(_services))));
         root.Add(_status); root.Add(_body); Content = new ScrollView { Content = root };
     }

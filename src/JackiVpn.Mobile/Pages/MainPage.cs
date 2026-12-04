@@ -1,7 +1,8 @@
-using JackiVpn.Mobile.Controls;
+﻿using JackiVpn.Mobile.Controls;
 using JackiVpn.Mobile.Localization;
 using JackiVpn.Mobile.ViewModels;
 using JackiVpn.Mobile.Views;
+using Microsoft.Extensions.Logging;
 
 namespace JackiVpn.Mobile.Pages;
 
@@ -21,10 +22,14 @@ public sealed class MainPage : ContentPage
     private readonly Grid _host = new();
     private readonly FloatingNavBar _nav = new();
     private readonly BottomSheetHost _sheet = new();
+    private readonly FocusOverlay _focus = new();
+    private readonly MusicOverlay _music;
     private readonly View?[] _views = new View?[4];
     private int _current = -1;
     private bool _switching;
     private bool _rebuildPending;
+    private bool _rebuildQueued;
+    private Task? _preparing;
 
     public MainPage(IServiceProvider services)
     {
@@ -35,6 +40,7 @@ public sealed class MainPage : ContentPage
         FlowDirection = L.Flow;
         MainNav.Current = _nav;
         BottomSheetHost.Current = _sheet;
+        FocusOverlay.Current = _focus;
         BlurBackdrop.Source = _host;
 
         // Content gets blurrier and darker towards the bottom, under the floating bar.
@@ -51,10 +57,11 @@ public sealed class MainPage : ContentPage
 
         var releaseChip=new Button { Text="↑ IBOX",FontSize=12,CornerRadius=16,HeightRequest=34,Padding=new Thickness(14,0),HorizontalOptions=LayoutOptions.End,VerticalOptions=LayoutOptions.Start,Margin=new Thickness(12,4),BackgroundColor=Rtl.Res("Surface2"),TextColor=Rtl.Res("Text"),IsVisible=false };
         var app=Resolve<Services.MobileServices>();
+        _music=new MusicOverlay(app);
         app.Updates.Changed += (_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ releaseChip.IsVisible=app.Updates.ShouldOffer; releaseChip.Text="↑ IBOX "+app.Updates.Available?.VersionText+" · "+(L.IsPersian?"تازه‌ها":"What's new"); });
         releaseChip.Clicked+=async(_,_)=>await Navigation.PushModalAsync(new NavigationPage(new ReleasePage(app,Resolve<SettingsViewModel>())));
         Services.Appearance.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(()=>{ Background=(Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PageGradient"]; _nav.RefreshAppearance(); Rebuild(); });
-        Content = new Grid { Children = { _host, floor, _nav, releaseChip, _sheet } };
+        Content = new Grid { Children = { _host, floor, _nav, releaseChip, _sheet, _focus, _music } };
         _nav.SelectedChanged += (_, i) => _ = ShowAsync(i);
         _nav.AddTapped += (_, _) => _ = AddAsync();
         if (_services.GetService(typeof(ServersViewModel)) is ServersViewModel servers)
@@ -73,8 +80,11 @@ public sealed class MainPage : ContentPage
             var homeVm = Resolve<HomeViewModel>();
             _nav.SetPower(homeVm.PowerVisual, homeVm.AccentGradient, homeVm.AccentColor);
 
+            await Resolve<Services.MobileServices>().InitializeAsync();
+            try {await PrepareTabsAsync();}
+            catch(Exception ex) when(ex is not OutOfMemoryException)
+            {Resolve<Services.MobileServices>().Logger.LogWarning(ex,"Optional page preparation failed");}
             await FirstRunChecksAsync();
-            PrewarmTabs();
         };
     }
 
@@ -137,6 +147,9 @@ public sealed class MainPage : ContentPage
 
     protected override bool OnBackButtonPressed()
     {
+        if(Navigation.NavigationStack.LastOrDefault() is { } top && top!=this) { return false; }
+        if(_music.IsOpen) { _music.Hide();return true; }
+        if (_focus.IsOpen) { _focus.Close(); return true; }
         if (_sheet.IsOpen)
         {
             _ = _sheet.HideAsync();
@@ -152,22 +165,26 @@ public sealed class MainPage : ContentPage
         return base.OnBackButtonPressed();
     }
 
-    /// <summary>
-    /// Builds the other tabs' views one by one shortly after start, while nothing else happens, so the first tap on
-    /// a tab shows it at once instead of waiting for its layout to be inflated.
-    /// </summary>
-    private void PrewarmTabs()
+    private Task PrepareTabsAsync()=>_preparing??=PrepareCoreAsync();
+    private async Task PrepareCoreAsync()
     {
-        for (var i = 1; i < _views.Length; i++)
+        _nav.IsEnabled=false;
+        try
         {
-            var index = i;
-            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(1200 + (index * 450)), () =>
+            for(var i=0;i<_views.Length;i++)
             {
-                if (_views[index] is null && !_switching)
-                {
-                    _views[index] = Create(index);
-                }
-            });
+                var view=_views[i]??=Create(i);
+                if(!_host.Children.Contains(view)) { _host.Children.Add(view); }
+                SetTabState(view,i==_current);
+            }
+            await Task.Yield();
+            await Task.WhenAll(Enumerable.Range(0,_views.Length).Select(RefreshAsync));
+            if(Handler?.MauiContext is { } context) { await Services.PageNavigation.PrepareAsync(_services,context,Width,Height); }
+        }
+        finally
+        {
+            for(var i=0;i<_views.Length;i++) { if(_views[i] is { } view) { SetTabState(view,i==_current); } }
+            _nav.IsEnabled=true;
         }
     }
 
@@ -181,13 +198,9 @@ public sealed class MainPage : ContentPage
 
     private T Resolve<T>() where T : notnull => (T)_services.GetService(typeof(T))!;
 
-    /// <summary>
-    /// Tab transition: the old view drifts away and fades while the new one slides in from the side of the tab
-    /// that was tapped and settles on a spring (direction follows the reading direction).
-    /// </summary>
     private async Task ShowAsync(int index)
     {
-        // Taps during a transition are not lost: the last tab asked for is shown right after.
+        // Keep the latest selection if a rebuild is already changing the host.
         _wanted = index;
         if (_switching)
         {
@@ -208,6 +221,7 @@ public sealed class MainPage : ContentPage
         try
         {
             var previous = _current >= 0 ? _views[_current] : null;
+            var fresh=_views[index] is null;
             var view = _views[index] ??= Create(index);
             if (!_host.Children.Contains(view))
             {
@@ -215,20 +229,13 @@ public sealed class MainPage : ContentPage
             }
 
             _current = index;
-            view.IsVisible = true;
-            _ = RefreshAsync(index);
+            if(fresh) {_ = RefreshAsync(index);}
             if (previous is not null)
             {
-                previous.IsVisible = false;
-                _host.Children.Remove(previous);
+                SetTabState(previous,false);
             }
-            view.TranslationX = Motion.Enhanced && !Motion.Reduced && previous is not null ? 12 : 0;
-            view.Scale = 1;
-            view.Opacity = Motion.Reduced || previous is null ? 1 : 0;
-            if (view.Opacity == 0)
-            {
-                await Task.WhenAll(view.FadeToAsync(1, Motion.Enhanced ? 220u : 100u, Easing.CubicOut),view.TranslateToAsync(0,0,Motion.Enhanced ? 260u : 100u,Easing.CubicOut));
-            }
+            view.CancelAnimations();view.TranslationX=0;view.Scale=1;SetTabState(view,true);
+            await Task.CompletedTask;
         }
         finally
         {
@@ -237,10 +244,28 @@ public sealed class MainPage : ContentPage
         }
     }
 
+    private static void SetTabState(View view,bool active)
+    {
+        view.IsVisible=true;
+        if(view.Handler?.PlatformView is not global::Android.Views.View) {view.Opacity=active?1:0;view.InputTransparent=!active;}
+        if(view is HomeView home) {home.SetActive(active);}
+        if(view.Handler?.PlatformView is global::Android.Views.View native)
+        {
+            view.InputTransparent=false;view.Opacity=1;
+            // Invisible keeps the measured native tree without propagating input changes through every row.
+            native.Visibility=active?global::Android.Views.ViewStates.Visible:global::Android.Views.ViewStates.Invisible;
+            native.ImportantForAccessibility=active?global::Android.Views.ImportantForAccessibility.Auto:global::Android.Views.ImportantForAccessibility.NoHideDescendants;
+            if(!active) {native.ClearFocus();}
+        }
+    }
+
     private async Task RefreshAsync(int index)
     {
         switch (_views[index])
         {
+            case HomeView home:
+                await home.AppearAsync();
+                break;
             case ServersView s:
                 await s.AppearAsync();
                 break;
@@ -295,10 +320,16 @@ public sealed class MainPage : ContentPage
         // Show the result where the servers are listed.
         _nav.Select(1, raise: true);
         await Resolve<ServersViewModel>().ImportTextAsync(text);
+        await Resolve<HomeViewModel>().RefreshCountriesAsync(force:true);
     }
 
     /// <summary>Language switch: rebuild every view so texts and the reading direction change everywhere (the bar relabels itself).</summary>
     private void Rebuild()
+    {
+        if(_rebuildQueued) {return;}_rebuildQueued=true;
+        Dispatcher.Dispatch(()=> { _rebuildQueued=false;RebuildCore(); });
+    }
+    private void RebuildCore()
     {
         if(_switching) { _rebuildPending=true;return; }
         FlowDirection = L.Flow;
@@ -306,9 +337,11 @@ public sealed class MainPage : ContentPage
         Resolve<ServersViewModel>().Relocalize();
         var keep = Math.Max(0, _current);
         _host.Children.Clear();
+        Services.PageNavigation.Reset();_preparing=null;
         Array.Clear(_views);
         _current = -1;
         _ = ShowAsync(keep);
+        _ = PrepareTabsAsync();
         _nav.Select(keep, raise: false, animate: false);
     }
 }

@@ -138,10 +138,13 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
 
     public bool IsEmpty => Items.Count == 0;
 
-    public async Task LoadAsync()
+    private bool _loaded;
+    public async Task LoadAsync(bool force=false)
     {
+        if(_loaded && !force) { return; }
         await _s.InitializeAsync();
         var subs = await _s.Subscriptions.GetAllAsync(_s.Lifetime);
+        _loaded=true;
         Items.Clear();
         foreach (var sub in subs)
         {
@@ -303,7 +306,7 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
 
                 break;
             case "sync":
-                await Shell.Current.GoToAsync("ecosystem");
+                await JackiVpn.Mobile.Services.PageNavigation.OpenAsync("ecosystem");
                 break;
             case "idon" or "idoff":
                 await _s.SubscriptionService.SetSendDeviceIdAsync(item.Id, choice == "idon", _s.Lifetime);

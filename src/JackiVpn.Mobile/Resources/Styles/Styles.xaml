@@ -54,10 +54,10 @@
         <Setter Property="BackgroundColor" Value="{DynamicResource Surface}" />
         <Setter Property="Stroke" Value="{DynamicResource Stroke}" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 22" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 26" />
         <Setter Property="Padding" Value="16" />
         <Setter Property="Margin" Value="0,0,0,12" />
-        <Setter Property="controls:Motion.Appear" Value="True" />
+        <Setter Property="controls:Motion.Appear" Value="False" />
     </Style>
     <Style x:Key="Chip" TargetType="Border">
         <Setter Property="BackgroundColor" Value="{DynamicResource Surface2}" />
@@ -111,7 +111,7 @@
     </Style>
     <Style x:Key="Pill" TargetType="Button">
         <Setter Property="BorderColor" Value="Transparent" />
-        <Setter Property="BackgroundColor" Value="#14FFFFFF" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Surface2}" />
         <Setter Property="BorderWidth" Value="1" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="FontSize" Value="13" />
@@ -121,36 +121,39 @@
     </Style>
 
     <Style TargetType="Entry">
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="PlaceholderColor" Value="{DynamicResource Text3}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style TargetType="Editor">
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="PlaceholderColor" Value="{DynamicResource Text3}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
     </Style>
     <Style TargetType="Picker">
+        <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="TextColor" Value="{DynamicResource Text}" />
         <Setter Property="TitleColor" Value="{DynamicResource Text2}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style TargetType="Switch">
-        <Setter Property="OnColor" Value="{DynamicResource Primary}" />
+        <Setter Property="OnColor" Value="{DynamicResource PrimaryColor}" />
         <Setter Property="ThumbColor" Value="White" />
     </Style>
     <Style TargetType="CheckBox">
-        <Setter Property="Color" Value="{DynamicResource Primary}" />
+        <Setter Property="Color" Value="{DynamicResource PrimaryColor}" />
     </Style>
     <Style TargetType="ProgressBar">
-        <Setter Property="ProgressColor" Value="{DynamicResource Primary}" />
+        <Setter Property="ProgressColor" Value="{DynamicResource PrimaryColor}" />
     </Style>
     <Style TargetType="ActivityIndicator">
         <Setter Property="Color" Value="{DynamicResource Primary2}" />
     </Style>
     <Style TargetType="RefreshView">
-        <Setter Property="RefreshColor" Value="{DynamicResource Primary}" />
+        <Setter Property="RefreshColor" Value="{DynamicResource PrimaryColor}" />
     </Style>
 </ResourceDictionary>

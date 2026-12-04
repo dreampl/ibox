@@ -120,6 +120,23 @@ public sealed class IboxAccountTests
         return (new IboxAccount(new IboxHttp(new HttpClient(server), IboxEndpoints.Panel), tokens), server, tokens);
     }
 
+    [Fact]
+    public async Task An_old_unauthorized_reply_cannot_sign_out_a_new_session()
+    {
+        var (account,server,tokens)=Panel();tokens.Set(IboxAccount.TokenName,"old-session");var signedOut=false;
+        account.SignedOut+=(_,_)=>signedOut=true;
+        server.Answer=(_,_)=> {account.Accept(new LoginResult("new-session",new TelegramUser(9,"New user",null),new JsonObject()));return Json(HttpStatusCode.Unauthorized,"{}");};
+        await account.GetAsync(ct:TestContext.Current.CancellationToken);
+        tokens.Get(IboxAccount.TokenName).Should().Be("new-session");signedOut.Should().BeFalse();
+    }
+    [Fact]
+    public async Task A_reply_for_the_previous_account_is_not_shown_as_the_new_account()
+    {
+        var (account,server,tokens)=Panel();tokens.Set(IboxAccount.TokenName,"old-session");using var watcher=new AccountWatcher(account);
+        server.Answer=(_,_)=> {account.Accept(new LoginResult("new-session",new TelegramUser(9,"New user",null),new JsonObject()));return Json(HttpStatusCode.OK,App);};
+        await watcher.RefreshAsync(TestContext.Current.CancellationToken);watcher.Current.Should().BeNull();
+    }
+
     private const string App = """
         {"user":{"name":"Ali","username":"ali"},"bot":"Jacki_core_bot","subs":[{"lid":"L1","url":"https://sub.example/sub/_jp/nx/abc",
          "data":{"username":"ali_nl","status":"active","used_traffic":1073741824,"data_limit":10737418240,"expire":2000000000,"label":"هلند","multi":true},

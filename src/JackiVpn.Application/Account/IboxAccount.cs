@@ -34,7 +34,8 @@ public sealed class IboxAccount
 
     public TelegramLogin Login { get; }
 
-    public bool SignedIn => _tokens.Get(TokenName) is { Length: > 0 };
+    internal string? SessionToken => _tokens.Get(TokenName);
+    public bool SignedIn => SessionToken is { Length: > 0 };
 
     /// <summary>Raised when the server says the session is gone (signed out elsewhere, expired).</summary>
     public event EventHandler? SignedOut;
@@ -115,7 +116,7 @@ public sealed class IboxAccount
     {
         var token = _tokens.Get(TokenName) ?? throw new InvalidOperationException("Sign in with Telegram first.");
         var r = await _http.PostAsync(path, body, token, etag, ct).ConfigureAwait(false);
-        if (r.SignedOut)
+        if (r.SignedOut && _tokens.Get(TokenName) == token)
         {
             _tokens.Remove(TokenName);
             SignedOut?.Invoke(this, EventArgs.Empty);
@@ -134,6 +135,7 @@ public sealed class AccountWatcher : IDisposable
     private readonly IboxAccount _account;
     private CancellationTokenSource? _run;
     private string? _etag;
+    private string? _session;
 
     public AccountWatcher(IboxAccount account) => _account = account;
 
@@ -143,8 +145,14 @@ public sealed class AccountWatcher : IDisposable
 
     public event EventHandler<string>? Problem;
 
+    public void Reset()
+    {
+        Stop(); _etag=null; _session=null; Current=null;
+    }
+
     public void Start()
     {
+        if (_session != _account.SessionToken) { Reset(); _session=_account.SessionToken; }
         if (_run is not null)
         {
             return;
@@ -164,8 +172,9 @@ public sealed class AccountWatcher : IDisposable
     /// <summary>Fetch now (after an action), without the long wait.</summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
+        var session=_account.SessionToken;
         var (r, view) = await _account.GetAsync(null, 0, ct).ConfigureAwait(false);
-        Apply(r, view);
+        if (session==_account.SessionToken) { Apply(r, view); }
     }
 
     private async Task LoopAsync(CancellationToken ct)
@@ -176,7 +185,8 @@ public sealed class AccountWatcher : IDisposable
             try
             {
                 var (r, view) = await _account.GetAsync(_etag, Current is null ? 0 : 25, ct).ConfigureAwait(false);
-                Apply(r, view);
+                ct.ThrowIfCancellationRequested();
+                if (_session==_account.SessionToken) { Apply(r, view); }
                 backoff = 2;
                 if (!r.Ok && !r.NotModified)
                 {

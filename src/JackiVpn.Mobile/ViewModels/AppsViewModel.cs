@@ -26,6 +26,8 @@ public sealed partial class AppItem(string label, string package, ImageSource? i
 public sealed partial class AppsViewModel(MobileServices services) : ObservableObject
 {
     private List<AppItem> _all = [];
+    private DateTimeOffset _loadedAt;
+    private bool _readingSelection;
 
     [ObservableProperty] private string _filter = string.Empty;
     [ObservableProperty] private bool _isLoading;
@@ -46,7 +48,9 @@ public sealed partial class AppsViewModel(MobileServices services) : ObservableO
             _ => "All apps use the VPN. Choose a mode in Settings to use this list.",
         };
         var selected = split.Packages.ToHashSet(StringComparer.Ordinal);
+        if(DateTimeOffset.UtcNow-_loadedAt<TimeSpan.FromMinutes(2)) { _readingSelection=true;try {foreach(var app in _all) {app.IsSelected=selected.Contains(app.Package);}} finally {_readingSelection=false;} ApplyFilter();IsLoading=false;return; }
         _all = await Task.Run(() => Query(selected));
+        _loadedAt=DateTimeOffset.UtcNow;
         ApplyFilter();
         IsLoading = false;
     }
@@ -91,6 +95,7 @@ public sealed partial class AppsViewModel(MobileServices services) : ObservableO
 
     private void Changed(AppItem item)
     {
+        if(_readingSelection) {return;}
         var packages = _all.Where(a => a.IsSelected).Select(a => a.Package).ToArray();
         services.Settings.Update(s => s with { SplitTunnel = s.SplitTunnel with { Packages = packages } });
     }

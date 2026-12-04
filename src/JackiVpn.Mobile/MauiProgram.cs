@@ -14,8 +14,9 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                // Keep the view aliases while using a bundled face for Persian and Latin glyphs.
+                fonts.AddFont("Vazirmatn-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("Vazirmatn-SemiBold.ttf", "OpenSansSemibold");
             })
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<BlurBackdrop, BlurBackdropHandler>());
 

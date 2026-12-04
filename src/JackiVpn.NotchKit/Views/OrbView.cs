@@ -42,10 +42,12 @@ public sealed class OrbView : FrameworkElement
     private readonly Dictionary<int, Pen> _pens = [];
     private readonly ViewClock _clock;
     private TimeSpan _lastTick;
+    private double _lightFocus=.5;
 
     public OrbView()
     {
-        IsHitTestVisible = false;
+        IsHitTestVisible = true;
+        MouseMove+=(_,e)=> { _lightFocus=Math.Clamp(e.GetPosition(this).X/Math.Max(1,ActualWidth),0,1);InvalidateVisual(); };
 
         // An orb always moves while it runs: drawn every frame (at most ~60 fps), never while off screen.
         _clock = new ViewClock(this, TimeSpan.FromMilliseconds(16), () =>
@@ -93,6 +95,7 @@ public sealed class OrbView : FrameworkElement
         var computeSize = Detail > size ? Detail : size;
         var preset = ThinkingOrbs.Resolve(State, computeSize);
         var t = Motion.Reduced || !IsRunning ? ThinkingOrbs.StaticTime : Clock.Elapsed.TotalSeconds * preset.Speed * Speed;
+        dc.PushOpacity(.35);PrismGlow.Draw(dc,ActualWidth,ActualHeight,t,_lightFocus);dc.Pop();
         ThinkingOrbs.Compute(preset, computeSize, t, _frame);
         var ox = (ActualWidth - size) / 2;
         var oy = (ActualHeight - size) / 2;

@@ -85,7 +85,7 @@ public sealed class RulesPage : ContentPage
             var grid = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], Padding = new Thickness(12, 8) };
             grid.Add(text, 0);
             grid.Add(on, 1);
-            _rows.Children.Add(new Border { Content = grid, StrokeThickness = 1, Stroke = Colors.Gray.WithAlpha(0.3f), StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 } });
+            _rows.Children.Add(new Border {Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["Card"],Padding=0,Content=grid});
         }
     }
 

@@ -10,6 +10,8 @@ public sealed class Icon : ContentView
 {
     private static readonly Dictionary<string, string> Paths = new(StringComparer.Ordinal)
     {
+        ["user"] = "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8z M4 21v-1a8 8 0 0 1 16 0v1",
+        ["music"] = "M9 17V5l11-2v12 M9 8l11-2 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M17 19a3 3 0 1 0 0-6a3 3 0 1 0 0 6z",
         ["sun"] = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
         ["home"] = "M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z",
         ["servers"] = "M4 4.5h16v6H4z M4 13.5h16v6H4z M8 7.5h.01 M8 16.5h.01",
@@ -79,7 +81,7 @@ public sealed class Icon : ContentView
     public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(Icon), Colors.White,
         propertyChanged: (b, _, n) => ((Icon)b)._path.Stroke = new SolidColorBrush((Color)n));
 
-    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), typeof(Icon), 1.8,
+    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), typeof(Icon), 2.3,
         propertyChanged: (b, _, n) => ((Icon)b)._path.StrokeThickness = (double)n);
 
     public static readonly BindableProperty FillProperty = BindableProperty.Create(nameof(Fill), typeof(Brush), typeof(Icon), null,
@@ -88,7 +90,7 @@ public sealed class Icon : ContentView
     private readonly Microsoft.Maui.Controls.Shapes.Path _path = new()
     {
         Aspect = Stretch.None,
-        StrokeThickness = 1.8,
+        StrokeThickness = 2.3,
         StrokeLineCap = PenLineCap.Round,
         StrokeLineJoin = PenLineJoin.Round,
         Stroke = new SolidColorBrush(Colors.White),

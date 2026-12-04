@@ -370,7 +370,7 @@ public static class Ui
                 {
                     Data = Geometry.Parse(data),
                     Stroke = B(color ?? Text),
-                    StrokeThickness = stroke,
+                    StrokeThickness = Math.Max(2.3, stroke),
                     StrokeLineCap = PenLineCap.Round,
                     StrokeJoin = PenLineJoin.Round,
                 },

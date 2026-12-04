@@ -14,6 +14,7 @@ public sealed class IboxServices : IDisposable
     private CancellationTokenSource? _photoRequest;
     private Task? _photoTask;
     private readonly ILogger? _log;
+    private readonly SemaphoreSlim _musicGate = new(1,1);
 
     public IboxServices(string dataDir, ISecretProtector protector, ILogger? log = null)
     {
@@ -142,6 +143,7 @@ public sealed class IboxServices : IDisposable
     public void SignIn(LoginResult result)
     {
         if (User?.Id != result.User.Id) { Tokens.Remove("allow-remote-control"); Phone.Reset(); }
+        Watcher.Reset();
         Account.Accept(result);
         SaveIdentity(result.User);
         MarkSignInOffered();
@@ -157,6 +159,9 @@ public sealed class IboxServices : IDisposable
     /// </summary>
     public async Task<bool> EnsureMusicAsync(CancellationToken ct = default)
     {
+        await _musicGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
         if (Music.SignedIn)
         {
             return true;
@@ -176,13 +181,15 @@ public sealed class IboxServices : IDisposable
         {
             return false;
         }
+        }
+        finally { _musicGate.Release(); }
     }
 
     /// <summary>Signs out of the account and of music, and stops playback.</summary>
     public async Task SignOutAsync(CancellationToken ct = default)
     {
         ClearIdentity();
-        Watcher.Stop();
+        Watcher.Reset();
         Player?.Stop();
         await Music.SignOutAsync(ct).ConfigureAwait(false);
         await Account.SignOutAsync(ct).ConfigureAwait(false);
@@ -192,7 +199,7 @@ public sealed class IboxServices : IDisposable
     private void ForgetMusic()
     {
         ClearIdentity();
-        Watcher.Stop();
+        Watcher.Reset();
         Player?.Stop();
         Tokens.Remove(MusicClient.TokenName);
         SignInChanged?.Invoke(this, EventArgs.Empty);

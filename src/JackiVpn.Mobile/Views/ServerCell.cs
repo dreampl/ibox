@@ -17,6 +17,7 @@ public sealed class ServerCell : ContentView
     private readonly Label _flag = new() { FontSize = 18, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
     private readonly Border _flagBubble;
     private readonly SignalBars _bars = new();
+    private readonly Label _latency=new() {FontSize=10,WidthRequest=52,MaxLines=1,HorizontalTextAlignment=TextAlignment.Center,FlowDirection=FlowDirection.LeftToRight};
     private readonly Icon _star = new() { Name = "star", Size = 20 };
     private readonly ActivityIndicator _testing = new() { WidthRequest = 22, HeightRequest = 22, IsVisible = false };
     private bool _applyQueued;
@@ -75,7 +76,7 @@ public sealed class ServerCell : ContentView
             Spacing = 1,
             Children = { nameRow, _sub },
         }, 1, 0);
-        grid.Add(new Grid { Children = { _bars, _testing } }, 2, 0);
+        grid.Add(new VerticalStackLayout {WidthRequest=52,Spacing=4,VerticalOptions=LayoutOptions.Center,Children={_latency,new Grid {HorizontalOptions=LayoutOptions.Center,Children={_bars,_testing}}}}, 2, 0);
         grid.Add(starHit, 3, 0);
         _card = new Border
         {
@@ -191,7 +192,8 @@ public sealed class ServerCell : ContentView
 
         var selected = i.IsSelected;
         _name.Text = i.Name;
-        _sub.Text = i.Subtitle;
+        _sub.Text = i.Details.Replace(" · "+i.Group,string.Empty,StringComparison.Ordinal);
+        _latency.Text=i.Latency;_latency.TextColor=i.Health.Label==Domain.Health.HealthLabel.Unknown?Rtl.Res("Text2"):i.LatencyColor;
         _flag.Text = i.Flag;
         _bars.Level = i.SignalLevel;
         _testing.IsVisible = i.IsTesting;
@@ -200,12 +202,12 @@ public sealed class ServerCell : ContentView
         _bars.IsVisible = !i.IsTesting;
         _badge.IsVisible = i.IsNex;
         _officialBadge.IsVisible = i.IsOfficial && !i.IsNex;
-        _card.BackgroundColor = selected ? Color.FromArgb("#F2F5FF") : Rtl.Res("Surface2");
-        _card.Stroke = selected ? Colors.Transparent : Rtl.Res("Stroke");
-        _name.TextColor = selected ? Color.FromArgb("#0B1220") : Rtl.Res("Text");
-        _sub.TextColor = selected ? Color.FromArgb("#4B5675") : Rtl.Res("Text3");
-        _flagBubble.BackgroundColor = selected ? Color.FromArgb("#E3E8F7") : Rtl.Res("Surface3");
-        _star.Color = i.IsFavorite ? Rtl.Res("Teal") : selected ? Color.FromArgb("#4B5675") : Rtl.Res("Text3");
+        _card.BackgroundColor = selected ? Rtl.Res("PrimarySoft") : Rtl.Res("Surface");
+        _card.Stroke = selected ? Rtl.Res("Primary2") : Rtl.Res("Stroke");
+        _name.TextColor = Rtl.Res("Text");
+        _sub.TextColor = Rtl.Res("Text2");
+        _flagBubble.BackgroundColor = Rtl.Res("Surface2");
+        _star.Color = i.IsFavorite ? Rtl.Res("Primary2") : Rtl.Res("Text3");
         _star.Fill = i.IsFavorite ? new SolidColorBrush(Rtl.Res("Teal")) : null;
         if (animate && selected && !Motion.Reduced)
         {

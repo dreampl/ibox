@@ -16,6 +16,8 @@ public sealed class OnboardingPage : ContentPage
     private readonly Grid _actions = new() { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8, RowSpacing = 8 };
     private readonly SetupGlyph _hero = new() { WidthRequest = 96, HeightRequest = 96, HorizontalOptions = LayoutOptions.Center };
     private readonly SetupGlow _glow = new();
+    private readonly SetupSculpture _sculpture=new();
+    private readonly Grid _heroPanel=new() {HorizontalOptions=LayoutOptions.Center};
     private readonly HorizontalStackLayout _dots = new() { Spacing = 7, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 10, 0, 0) };
     private readonly VerticalStackLayout _panel;
     private readonly Grid _root;
@@ -33,10 +35,11 @@ public sealed class OnboardingPage : ContentPage
         SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.None;
         FlowDirection = L.Flow;
         SetDynamicResource(BackgroundColorProperty, "Bg");
+        _heroPanel.Children.Add(_sculpture);_heroPanel.Children.Add(_hero);
         _panel = new VerticalStackLayout
         {
             Spacing = 14, MaximumWidthRequest = 560, HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.End, Children = { _hero, _step, _body, _dots },
+            VerticalOptions = LayoutOptions.End, Children = { _heroPanel, _step, _body, _dots },
         };
         var foreground = new Grid { SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All, Children = { _panel } };
         _root = new Grid { SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.None, IsClippedToBounds = true, Children = { _glow, foreground } };
@@ -56,7 +59,7 @@ public sealed class OnboardingPage : ContentPage
     }
     protected override void OnDisappearing()
     {
-        _visible = false; _glow.Stop(); _panel.CancelAnimations(); _loginForm.CancelSetupLogin(); base.OnDisappearing();
+        _visible = false; _glow.Stop(); _panel.CancelAnimations(); if (!Navigation.ModalStack.Contains(this)) { _loginForm.CancelSetupLogin(); } base.OnDisappearing();
     }
     protected override bool OnBackButtonPressed()
     {
@@ -77,6 +80,7 @@ public sealed class OnboardingPage : ContentPage
         _loginForm.CancelSetupLogin();
         _body.Clear(); _forms.Clear(); _footer.Clear(); _actions.Clear(); _actions.RowDefinitions.Clear(); _tileCount = 0;
         _hero.IsVisible = hero; _hero.Reduced = Reduced; _hero.Morph(symbol);
+        _heroPanel.IsVisible=hero;
         _step.Text = $"{phase + 1} / 4 · IBOX"; _step.TextColor = Rtl.Res("Text3");
         _body.Add(new Label { Text = title, FontSize = hero ? 28 : 24, FontFamily = "OpenSansSemibold", TextColor = Rtl.Res("Text"), HorizontalTextAlignment = TextAlignment.Center });
         _body.Add(new Label { Text = detail, FontSize = 13, TextColor = Rtl.Res("Text2"), HorizontalTextAlignment = TextAlignment.Center });
@@ -93,9 +97,12 @@ public sealed class OnboardingPage : ContentPage
     }
     private void FitViewport()
     {
+        if(Width>0) {_panel.WidthRequest=Math.Min(560,Width-48);}
         _panel.Margin = new Thickness(24, Compact ? 8 : 16, 24, Compact ? 18 : Math.Clamp(Height * 0.04, 28, 48));
         _panel.Spacing = Compact ? 8 : 14; _body.Spacing = Compact ? 8 : 10; _forms.Spacing = Compact ? 5 : 8;
-        _hero.WidthRequest = _hero.HeightRequest = Compact ? (_phase == 0 ? 96 : 64) : (_phase == 0 ? 128 : 96);
+        _heroPanel.WidthRequest=_heroPanel.HeightRequest=Compact?(_phase==0?160:100):(_phase==0?220:156);
+        _hero.WidthRequest=_hero.HeightRequest=Compact?40:52;
+        _hero.VerticalOptions=LayoutOptions.Center;
         _actions.HorizontalOptions = Compact ? LayoutOptions.Center : LayoutOptions.Fill;
         _actions.WidthRequest = Compact ? Math.Min(Math.Max(0, Width - 48), 268) : -1;
         foreach (var section in _forms.Children.OfType<Grid>().Where(g => g.ColumnDefinitions.Count == 3))

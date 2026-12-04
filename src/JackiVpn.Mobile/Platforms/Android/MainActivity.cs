@@ -10,6 +10,7 @@ namespace JackiVpn.Mobile;
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 // Long-pressing the quick-settings tile opens the app.
 [IntentFilter(["android.service.quicksettings.action.QS_TILE_PREFERENCES"])]
+[IntentFilter([Intent.ActionView],Categories=[Intent.CategoryDefault,Intent.CategoryBrowsable],DataScheme=JackiVpn.Application.Account.LoginReturn.Scheme,DataHost=JackiVpn.Application.Account.LoginReturn.Host)]
 public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
@@ -28,7 +29,7 @@ public class MainActivity : MauiAppCompatActivity
         var light=Microsoft.Maui.Controls.Application.Current?.RequestedTheme==AppTheme.Light;
         if(!OperatingSystem.IsAndroidVersionAtLeast(35))
         {
-            var color=Android.Graphics.Color.ParseColor(light?"#F2F3F5":"#141517");
+            var color=Android.Graphics.Color.ParseColor(light?"#ECEEF1":"#0E1011");
             Window.SetStatusBarColor(color);Window.SetNavigationBarColor(color);Window.StatusBarContrastEnforced=false;
         }
         Window.NavigationBarContrastEnforced=false;
@@ -49,6 +50,7 @@ public class MainActivity : MauiAppCompatActivity
     /// <summary>The widget's server button opens the Servers tab.</summary>
     private static void OpenRoute(Intent? intent)
     {
+        if(JackiVpn.Application.Account.LoginReturn.IsCallback(intent?.DataString)) {intent!.SetData(null);return;}
         if (intent?.GetStringExtra(Platforms.Android.QuickToggle.RouteExtra) is not "servers")
         {
             return;

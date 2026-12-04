@@ -156,6 +156,7 @@ public sealed class Shell : Window, INotificationSink
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Services = new LinuxServices(this, () => true);
         Lifetime = new CancellationTokenSource();
+        if(!preview) {_ = LoginActivation.ListenAsync(()=>Dispatcher.UIThread.Post(()=> {Show();WindowState=WindowState.Normal;Activate();}),Lifetime.Token);}
         _ = Services.Privacy.StartAsync(Lifetime.Token);
 
         _pages = CreatePages();

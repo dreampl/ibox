@@ -97,6 +97,6 @@ public sealed class AccountSubscriptionsPage : ContentPage
             Children = { new Label { Text = string.IsNullOrWhiteSpace(c.Username) ? Tx("Subscription", "اشتراک") : c.Username, FontAttributes = FontAttributes.Bold }, status },
         }, 0, 0);
         grid.Add(add, 1, 0);
-        return new Border { Padding = new Thickness(14, 10), StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 }, Content = grid };
+        return new Border { Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["Card"],Padding = new Thickness(14, 10), Content = grid };
     }
 }

@@ -41,6 +41,7 @@ public sealed class ToggleSwitch : ContentView
         HeightRequest = 32;
         VerticalOptions = LayoutOptions.Center;
         var trackOff = new Border { StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, BackgroundColor = Color.FromArgb("#26314B") };
+        trackOff.SetDynamicResource(BackgroundColorProperty,"Surface3");
         _trackOn = new Border { StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, BackgroundColor = OnColor, Opacity = 0 };
         _thumb = new Ellipse
         {
@@ -52,6 +53,7 @@ public sealed class ToggleSwitch : ContentView
             Margin = new Thickness(4, 0),
         };
         Content = new Grid { FlowDirection = FlowDirection.LeftToRight, Children = { trackOff, _trackOn, _thumb } };
+        SetDynamicResource(OnColorProperty,"Primary2");
         var tap = new TapGestureRecognizer();
         tap.Tapped += (_, _) =>
         {
@@ -268,6 +270,9 @@ public sealed class SettingRow : ContentView
     public SettingRow()
     {
         _subtitle.TextColor = Rtl.Res("Text3");
+        _subtitle.SetDynamicResource(Label.TextColorProperty,"Text3");
+        _value.SetDynamicResource(Label.TextColorProperty,"Text2");
+        _title.SetDynamicResource(Label.TextColorProperty,"Text");
         _value.TextColor = Rtl.Res("Text2");
         _chevron.Color = Rtl.Res("Text3");
         _tile = new Border
@@ -379,7 +384,7 @@ public sealed class SettingGroup : ContentView
                 _header,
                 new Border
                 {
-                    StrokeShape = new RoundRectangle { CornerRadius = 22 },
+                    StrokeShape = new RoundRectangle { CornerRadius = 26 },
                     Stroke = Rtl.Res("Stroke"),
                     StrokeThickness = 1,
                     BackgroundColor = Rtl.Res("Surface"),
@@ -387,7 +392,7 @@ public sealed class SettingGroup : ContentView
                 },
             },
         };
-        Motion.SetAppear(this, true);
+        Motion.SetAppear(this, false);
     }
 
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }

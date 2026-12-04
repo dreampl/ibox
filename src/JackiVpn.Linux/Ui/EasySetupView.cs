@@ -13,6 +13,8 @@ namespace JackiVpn.Linux.Ui;
 internal sealed class EasySetupView : Border
 {
     private readonly Shell _shell;
+    private readonly PrismGlow _glow=new();
+    private readonly Viewbox _viewport=new();
     private readonly StackPanel _body = new() { Spacing = 12 };
     private readonly TextBlock _step = T("IBOX · ACCOUNT / SERVERS / READY", 12, color: Text2);
     private readonly TaskCompletionSource _done = new();
@@ -22,7 +24,7 @@ internal sealed class EasySetupView : Border
     private bool _busy, _finishing, _advanced;
     internal void RefreshAppearance()
     {
-        if (Child is Viewbox { Child: StackPanel stage })
+        if (_viewport.Child is StackPanel stage)
         {
             foreach (var button in stage.Children.OfType<Button>())
             {
@@ -40,10 +42,14 @@ internal sealed class EasySetupView : Border
         Background = B(Ui.Window);
         _hero.Reduced = Reduced;
         _actions.SizeChanged += (_,_) => { foreach(var tile in _actions.Children.OfType<Button>()) { tile.Width=tile.Height=Math.Max(72,Math.Min(156,_actions.Bounds.Width/3-12)); } };
-        Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = new StackPanel { Width = 880, Margin = new Thickness(28), VerticalAlignment = VerticalAlignment.Center, Spacing = 18, Children = { _hero, _step, _body } } };
+        _viewport.Stretch=Stretch.Uniform;_viewport.StretchDirection=StretchDirection.DownOnly;
+        _viewport.Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = new StackPanel { Width = 880, Margin = new Thickness(28), VerticalAlignment = VerticalAlignment.Center, Spacing = 18, Children = { _hero, _step, _body } } };
+        _glow.Reduced=Reduced;Child=new Grid { Children={_glow,_viewport} };
+        if(_viewport.Child is Viewbox nested) { var stageContent=nested.Child; nested.Child=null;_viewport.Child=stageContent; }
+        PointerMoved+=(_,e)=> { _glow.FocalPoint=Math.Clamp(e.GetPosition(this).X/Math.Max(1,Bounds.Width),0,1);_glow.InvalidateVisual(); };
         if (!Reduced) { _body.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(240) }]; }
         if (shell.Services.Ibox.SignedIn) { _ = Import(); } else { Account(); }
-        if (Child is Viewbox { Child: StackPanel stage })
+        if (_viewport.Child is StackPanel stage)
         {
             var advanced = Ghost("Advanced setup · appearance & language", Advanced);advanced.HorizontalAlignment=HorizontalAlignment.Stretch;advanced.Margin=new Thickness(0,14,0,0); stage.Children.Add(advanced);
         }
@@ -51,9 +57,10 @@ internal sealed class EasySetupView : Border
     public Task Completion => _done.Task;
     private void Page(string title, string detail)
     {
+        _glow.Reduced=Reduced;
         _advanced=false;
         Background = B(Ui.Window); _step.Foreground = B(Text2); _step.HorizontalAlignment = HorizontalAlignment.Left;
-        if (Child is Viewbox { Child: StackPanel stage }) { stage.Children[0].IsVisible = true; }
+        if (_viewport.Child is StackPanel stage) { stage.Children[0].IsVisible = true; }
         _body.Opacity = 0; _body.Children.Clear(); _actions.Children.Clear();
         var heading = T(title, 24, FontWeight.SemiBold); heading.TextWrapping = TextWrapping.Wrap;
         var text = T(detail, 14, color: Text2); text.TextWrapping = TextWrapping.Wrap;
@@ -189,10 +196,11 @@ internal sealed class EasySetupView : Border
     private async Task Finish(bool choose)
     {
         if (_finishing) { return; } _finishing = true;
+        _glow.IsVisible=false;
         Background = B(Color.Parse("#0C0D10")); _body.Children.Clear(); _step.Text = "IBOX";
         _step.Foreground = Brushes.LightGray;
         _step.HorizontalAlignment = HorizontalAlignment.Center;
-        if (Child is Viewbox { Child: StackPanel stage }) { stage.Children[0].IsVisible = false; foreach (var footer in stage.Children.OfType<Button>()) { footer.IsVisible = false; } }
+        if (_viewport.Child is StackPanel stage) { stage.Children[0].IsVisible = false; foreach (var footer in stage.Children.OfType<Button>()) { footer.IsVisible = false; } }
         var welcome = T("Welcome", 64, FontWeight.SemiBold, Colors.White); welcome.HorizontalAlignment = HorizontalAlignment.Center; welcome.Opacity = 0;
         if (!Reduced) { welcome.Effect = new BlurEffect { Radius = 18 }; welcome.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(1900) }]; }
         AddBody(welcome); welcome.Opacity = 1;

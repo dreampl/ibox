@@ -20,6 +20,7 @@ internal sealed class EasySetupView : Grid
     private readonly MainViewModel _main;
     private readonly TextBlock _step = new() { Margin = new Thickness(0,0,0,16) };
     private readonly StackPanel _body = new();
+    private readonly PrismGlow _glow=new();
     private readonly UniformGrid _actions = new() { Columns = 3, Margin = new Thickness(-6,10,-6,0) };
     private readonly SetupGlyph _hero = new() { Width = 76, Height = 76, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,0,0,26) };
     private SetupSymbol _symbol = SetupSymbol.Telegram;
@@ -33,6 +34,8 @@ internal sealed class EasySetupView : Grid
         _services = services; _main = main;
         SetResourceReference(BackgroundProperty, "B.WindowFill");
         _hero.Reduced = services.Settings.Current.Ui.ReduceMotion;
+        _glow.Reduced=Reduced;Children.Add(_glow);
+        MouseMove+=(_,e)=> { _glow.FocalPoint=Math.Clamp(e.GetPosition(this).X/Math.Max(1,ActualWidth),0,1);_glow.InvalidateVisual(); };
         _stage.Children.Add(_hero);
         _actions.SizeChanged += (_,_) => { foreach (Button tile in _actions.Children) { tile.Width = tile.Height = Math.Max(72, Math.Min(156, _actions.ActualWidth / 3 - 12)); } };
         Children.Add(new Viewbox { Child = _stage, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -51,6 +54,7 @@ internal sealed class EasySetupView : Grid
     private async Task FinishAsync(bool choose = false)
     {
         if (_finishing) { return; }
+        _glow.Visibility=Visibility.Collapsed;
         _finishing = true;
         _body.Children.Clear(); _step.Text = "IBOX";
         _stage.Children[0].Visibility = Visibility.Collapsed;
@@ -83,6 +87,7 @@ internal sealed class EasySetupView : Grid
 
     private void Page(int step, string title, string detail)
     {
+        _glow.Reduced=Reduced;
         SetResourceReference(BackgroundProperty, "B.WindowFill");
         _stage.Children[0].Visibility = Visibility.Visible;
         _step.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");

@@ -26,6 +26,12 @@ const string Usage = """
     Ctrl+C disconnects.
     """;
 
+if(args.Any(JackiVpn.Application.Account.LoginReturn.IsCallback))
+{
+    if(await LoginActivation.TryWakeAsync()) {return 0;}
+    args=["gui"];
+}
+
 if(args is ["claude-guard-helper",..]) { return await LinuxClaudeGuard.HelperAsync(); }
 if(args is ["claude",..]) { return await LinuxClaudeGuard.LaunchAsync(args[1..]); }
 

@@ -2,15 +2,23 @@ using JackiVpn.Domain.Visuals;
 
 namespace JackiVpn.Mobile.Controls;
 
-internal sealed class SetupGlow : BoxView
+internal sealed class SetupGlow : Grid
 {
     private readonly GradientStop _center = new(Colors.DodgerBlue, 0);
     private readonly GradientStop _edge = new(Colors.Transparent, 1);
     private Color _color = Color.FromArgb("#3B82F6");
     private double _emphasis;
+    private double _time;
+    private readonly GraphicsView _ribbons=new() { InputTransparent=true };
+    public double FocalPoint { get; set; }=.5;
+    private sealed class Ribbons(SetupGlow owner) : IDrawable
+    {
+        public void Draw(ICanvas canvas,RectF rect)=>PrismRibbons.Draw(canvas,rect,Motion.Reduced?0:owner._time,owner.FocalPoint,1+owner._emphasis);
+    }
     public SetupGlow()
     {
         InputTransparent = true;
+        _ribbons.Drawable=new Ribbons(this);Children.Add(_ribbons);
         HorizontalOptions = LayoutOptions.Fill;
         VerticalOptions = LayoutOptions.Fill;
         Background = new RadialGradientBrush(new GradientStopCollection { _center, _edge }, new Point(0.5, 1.08), 0.85);
@@ -24,12 +32,14 @@ internal sealed class SetupGlow : BoxView
         var rich = Motion.Enhanced;
         new Animation(t =>
         {
+            _time+=rich?.016:.033;_ribbons.Invalidate();
             Opacity = (rich ? 0.20 : 0.12) + (rich ? 0.10 : 0.05) * (0.5 - 0.5 * Math.Cos(t * Math.PI * 2)) + _emphasis * 0.09;
             Scale = rich ? 1 + 0.025 * Math.Sin(t * Math.PI) : 1;
         }).Commit(this, "glow-pulse", rich ? 16u : 33u, 3600, Easing.Linear, repeat: () => !Motion.Reduced && IsVisible);
     }
     public void Select(SetupSymbol symbol)
     {
+        FocalPoint=symbol switch { SetupSymbol.Telegram=>.8,SetupSymbol.Sync=>.2,_=>.5 };
         var next = Color.FromArgb(symbol switch
         {
             SetupSymbol.Link => "#14B8A6", SetupSymbol.Sync => "#8B5CF6",
@@ -44,7 +54,7 @@ internal sealed class SetupGlow : BoxView
             _color = Color.FromRgba(before.Red + (next.Red - before.Red) * t, before.Green + (next.Green - before.Green) * t, before.Blue + (next.Blue - before.Blue) * t, 1);
             _center.Color = _color;
             _edge.Color = _color.WithAlpha(0);
-            _emphasis = Math.Sin(t * Math.PI);
+            _emphasis = Math.Sin(t * Math.PI);_ribbons.Invalidate();
         }
         if (Motion.Reduced) { Set(1); return; }
         new Animation(Set).Commit(this, "glow-color", 33, 700, Easing.CubicInOut);

@@ -1,363 +1,80 @@
-using Microsoft.Maui.Controls.Shapes;
-
 namespace JackiVpn.Mobile.Controls;
 
-public enum PowerVisual
-{
-    Idle,
-    Busy,
-    Connected,
-}
+public enum PowerVisual { Idle,Busy,Connected }
 
-/// <summary>
-/// The connect button. Idle: indigo with slowly breathing halos. Busy: ripples and an orbiting arc. Connected:
-/// the core turns into a luminous gradient (teal; magenta while gaming; sky blue while streaming) with a glow.
-/// Every state change cross-fades; a tap squashes and springs back.
-/// </summary>
-public sealed class PowerButton : ContentView
+public sealed class PowerButton : ContentView,IDrawable
 {
-    private const string Loop = "power-loop";
-    private readonly Ellipse _glow;
-    private readonly Ellipse[] _halos = new Ellipse[3];
-    private readonly Ellipse[] _ripples = new Ellipse[3];
-    private readonly Microsoft.Maui.Controls.Shapes.Path _arc;
-    private readonly Grid _core;
-    private readonly Ellipse _faceIdle;
-    private readonly Ellipse _faceOn;
-    private readonly Ellipse _faceNext;
-    private readonly EyeMarkView _eye;
-    private readonly Spring _squashX;
-    private readonly Spring _squashY;
-    private PowerVisual _visual = PowerVisual.Idle;
-    private Color _accent = Color.FromArgb("#2DD4BF");
-    private string _accentKey = "TealGradient";
-
+    private readonly GraphicsView _canvas=new() { InputTransparent=true };
+    private readonly IDispatcherTimer _timer;
+    private bool _active=true,_loaded;
+    private float _phase;
+    private PowerVisual _visual;
+    private static bool _appVisible=true;
+    private static event EventHandler? VisibilityChanged;
+    public event EventHandler? Tapped;
+    public static bool AppVisible { get=>_appVisible;set {if(_appVisible==value) {return;}_appVisible=value;VisibilityChanged?.Invoke(null,EventArgs.Empty);} }
     public PowerButton()
     {
-        const double size = 236;
-        const double coreSize = 136;
-        WidthRequest = size;
-        HeightRequest = size;
-        var grid = new Grid { WidthRequest = size, HeightRequest = size };
-
-        _glow = new Ellipse { WidthRequest = size, HeightRequest = size, Opacity = 0.0 };
-        grid.Add(_glow);
-        for (var i = 0; i < 3; i++)
+        FlowDirection=FlowDirection.LeftToRight;WidthRequest=204;HeightRequest=204;
+        _canvas.Drawable=this;Content=_canvas;
+        _timer=Dispatcher.CreateTimer();_timer.Interval=TimeSpan.FromMilliseconds(33);
+        _timer.Tick+=(_,_)=> {_phase+=.025f;_canvas.Invalidate();};
+        var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>
         {
-            var d = coreSize + 32 + i * 30;
-            _halos[i] = new Ellipse
-            {
-                WidthRequest = d,
-                HeightRequest = d,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-                StrokeThickness = 1,
-            };
-            grid.Add(_halos[i]);
-        }
-
-        for (var i = 0; i < 3; i++)
-        {
-            _ripples[i] = new Ellipse
-            {
-                WidthRequest = coreSize,
-                HeightRequest = coreSize,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-                StrokeThickness = 2,
-                Opacity = 0,
-            };
-            grid.Add(_ripples[i]);
-        }
-
-        _arc = new Microsoft.Maui.Controls.Shapes.Path
-        {
-            WidthRequest = coreSize + 26,
-            HeightRequest = coreSize + 26,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-            Aspect = Stretch.None,
-            StrokeThickness = 3.5,
-            StrokeLineCap = PenLineCap.Round,
-            Opacity = 0,
-            Data = (Geometry)new PathGeometryConverter().ConvertFromInvariantString(
-                $"M {(coreSize + 26) / 2},2 A {(coreSize + 26) / 2 - 2},{(coreSize + 26) / 2 - 2} 0 0 1 {coreSize + 24},{(coreSize + 26) / 2}")!,
+            Tapped?.Invoke(this,EventArgs.Empty);
+            if(!Motion.Reduced) {await this.ScaleToAsync(.97,70,Easing.CubicOut);await this.ScaleToAsync(1,130,Easing.CubicOut);}
         };
-        grid.Add(_arc);
-
-        _faceIdle = new Ellipse { Fill = Brush("PrimaryGradient") };
-        _faceOn = new Ellipse { Opacity = 0 };
-        _faceNext = new Ellipse { Opacity = 0 };
-        // The IBOX "O": grey and asleep when off, a connecting orb inside it while connecting, lit with an active blue eye when on.
-        // Off: tones of the indigo button itself (a light frame, a deep pupil) so the O belongs to the button.
-        _eye = new EyeMarkView { WidthRequest = 64, HeightRequest = 65, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, AsleepFrame = Color.FromArgb("#C9CFFF"), AsleepPupil = Color.FromArgb("#2E3BC0") };
-        _core = new Grid
-        {
-            WidthRequest = coreSize,
-            HeightRequest = coreSize,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
-            {
-                _faceIdle,
-                _faceOn,
-                _faceNext,
-                new Ellipse { Stroke = new SolidColorBrush(Colors.White.WithAlpha(0.28f)), StrokeThickness = 1.2, Margin = new Thickness(5) },
-                _eye,
-            },
-        };
-        grid.Add(_core);
-        Content = grid;
-
-        // Physical press: the core squashes wider than tall under the finger and springs back with a wobble.
-        _squashX = new Spring(v => _core.ScaleX = v, 1, stiffness: 380, damping: Spring.DampingFor(380, 0.32));
-        _squashY = new Spring(v => _core.ScaleY = v, 1, stiffness: 380, damping: Spring.DampingFor(380, 0.32));
-        var pointer = new PointerGestureRecognizer();
-        pointer.PointerPressed += (_, _) =>
-        {
-            if (!Motion.Reduced)
-            {
-                _squashX.To(1.06);
-                _squashY.To(0.9);
-            }
-        };
-        pointer.PointerReleased += (_, _) => Release();
-        pointer.PointerExited += (_, _) => Release();
-        _core.GestureRecognizers.Add(pointer);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) =>
-        {
-            Press();
-            Tapped?.Invoke(this, EventArgs.Empty);
-        };
-        _core.GestureRecognizers.Add(tap);
-        Loaded += (_, _) =>
-        {
-            AppVisibleChanged += OnAppVisibleChanged;
-            Apply(animate: false);
-        };
-        Unloaded += (_, _) =>
-        {
-            AppVisibleChanged -= OnAppVisibleChanged;
-            this.AbortAnimation(Loop);
-        };
+        GestureRecognizers.Add(tap);
+        Loaded+=(_,_)=> {_loaded=true;VisibilityChanged+=OnVisibility;UpdateTimer();};
+        Unloaded+=(_,_)=> {_loaded=false;VisibilityChanged-=OnVisibility;_timer.Stop();};
+        SemanticProperties.SetDescription(this,Localization.L.IsPersian?"روشن یا خاموش کردن اتصال":"Connect or disconnect");
     }
-
-    private static bool _appVisible = true;
-
-    private static event EventHandler? AppVisibleChanged;
-
-    /// <summary>
-    /// False while the app is in the background or the screen is off: the breathing loop (30 fps, forever) stops
-    /// instead of waking the CPU for frames nobody sees, and starts again when the app comes back.
-    /// </summary>
-    public static bool AppVisible
+    private void OnVisibility(object? sender,EventArgs e)=>UpdateTimer();
+    public void SetActive(bool active) {_active=active;UpdateTimer();}
+    public void SetState(PowerVisual visual,string accentGradientKey,Color accent,bool animate=true) {_visual=visual;_canvas.Invalidate();UpdateTimer();}
+    private void UpdateTimer()
     {
-        get => _appVisible;
-        set
-        {
-            if (_appVisible == value)
-            {
-                return;
-            }
-
-            _appVisible = value;
-            AppVisibleChanged?.Invoke(null, EventArgs.Empty);
-        }
+        if(_loaded && _active && AppVisible && !Motion.Reduced && (_visual==PowerVisual.Busy || Motion.Enhanced)) {_timer.Start();} else {_timer.Stop();}
     }
-
-    private void OnAppVisibleChanged(object? sender, EventArgs e)
+    public void Draw(ICanvas canvas,RectF rect)
     {
-        if (AppVisible)
+        var size=Math.Min(rect.Width,rect.Height);var cx=rect.Center.X;var cy=rect.Center.Y;var radius=size*.405f;
+        var light=Rtl.Res("Text").Red<.5f;
+        canvas.FillColor=Color.FromArgb(light?"#E1F1FC":"#17334C");canvas.FillCircle(cx,cy,radius+10);
+        var alpha=_visual==PowerVisual.Idle?.66f:1f;
+        var paint=new LinearGradientPaint { StartColor=Color.FromArgb("#70DFFF").WithAlpha(alpha),EndColor=Color.FromArgb("#0798EC").WithAlpha(alpha),StartPoint=new Point(0,0),EndPoint=new Point(1,1) };
+        var bounds=new RectF(cx-radius,cy-radius,radius*2,radius*2);
+        canvas.SetFillPaint(paint,bounds);canvas.FillCircle(cx,cy,radius);
+        canvas.SaveState();var clip=new PathF();clip.AppendCircle(cx,cy,radius-3);canvas.ClipPath(clip);
+        canvas.StrokeColor=Colors.White.WithAlpha(.17f);canvas.StrokeSize=1;
+        for(var band=-3;band<=3;band++)
         {
-            StartLoop();
-        }
-        else
-        {
-            this.AbortAnimation(Loop);
-        }
-    }
-
-    public event EventHandler? Tapped;
-
-    /// <summary>Sets the state and the "connected" colour (teal / gaming magenta / streaming sky).</summary>
-    public void SetState(PowerVisual visual, string accentGradientKey, Color accent, bool animate = true)
-    {
-        var accentChanged = accentGradientKey != _accentKey;
-        var changed = visual != _visual || accentChanged;
-        _visual = visual;
-        if (accentChanged)
-        {
-            _accentKey = accentGradientKey;
-            _accent = accent;
-            // Any cross-fade still running belongs to an older colour: drop it, or it would finish later and paint
-            // that colour (e.g. gaming pink) onto the core after the state moved on.
-            CancelCrossFade();
-            if (animate && visual == PowerVisual.Connected && !Motion.Reduced)
+            var path=new PathF();
+            for(var y=-radius;y<=radius;y+=3)
             {
-                // Cross-fade the core into the new activity colour.
-                _faceNext.Fill = Brush(accentGradientKey);
-                _crossFading = true;
-                _ = CrossFadeAsync(++_fade, accentGradientKey);
+                var x=cx+band*27+(float)Math.Sin(y/44+band*.55+(_timer.IsRunning?_phase*.35:0))*15;
+                if(y==-radius) {path.MoveTo(x,cy+y);} else {path.LineTo(x,cy+y);}
             }
-            else
+            canvas.DrawPath(path);
+        }
+        canvas.RestoreState();
+        canvas.StrokeColor=Colors.White.WithAlpha(.32f);canvas.StrokeSize=1.5f;canvas.DrawCircle(cx,cy,radius-3);
+        canvas.StrokeColor=Colors.White;canvas.StrokeSize=4;canvas.StrokeLineCap=LineCap.Round;
+        var ring=new PathF();
+        for(var i=0;i<=90;i++)
+        {
+            var angle=(float)((-50+i*280.0/90)*Math.PI/180);var x=cx+(float)Math.Cos(angle)*18;var y=cy+(float)Math.Sin(angle)*18;
+            if(i==0) {ring.MoveTo(x,y);} else {ring.LineTo(x,y);}
+        }
+        canvas.DrawPath(ring);canvas.DrawLine(cx,cy-25,cx,cy-5);
+        if(_visual==PowerVisual.Busy)
+        {
+            for(var i=0;i<32;i++)
             {
-                PaintFaceOn(accentGradientKey);
+                var a=_phase*3+i*.045f;var r=radius+16;
+                canvas.StrokeColor=Rtl.Res("Primary2").WithAlpha(i/31f);canvas.StrokeSize=3;
+                canvas.DrawLine(cx+MathF.Cos(a)*r,cy+MathF.Sin(a)*r,cx+MathF.Cos(a+.045f)*r,cy+MathF.Sin(a+.045f)*r);
             }
         }
-        else if (visual != PowerVisual.Connected)
-        {
-            CancelCrossFade();
-        }
-
-        if (changed)
-        {
-            Apply(animate);
-        }
     }
-
-    private int _fade;
-    private string? _faceOnKey;
-    private bool _crossFading;
-
-    /// <summary>Paints the connected face, remembering which colour it actually shows.</summary>
-    private void PaintFaceOn(string key)
-    {
-        _faceOnKey = key;
-        _faceOn.Fill = Brush(key);
-    }
-
-    private void CancelCrossFade()
-    {
-        _fade++;
-        _crossFading = false;
-        _faceNext.CancelAnimations();
-        _faceNext.Opacity = 0;
-    }
-
-    private async Task CrossFadeAsync(int fade, string key)
-    {
-        await _faceNext.FadeToAsync(1, 450, Easing.CubicInOut);
-        if (fade != _fade || key != _accentKey)
-        {
-            return;
-        }
-
-        _crossFading = false;
-        PaintFaceOn(key);
-        _faceNext.Opacity = 0;
-        _ = Motion.StretchAsync(_core);
-    }
-
-    private void Apply(bool animate)
-    {
-        var d = animate ? Motion.Ms(480) : 0u;
-        var on = _visual == PowerVisual.Connected;
-        var busy = _visual == PowerVisual.Busy;
-        var tint = on ? _accent : Color.FromArgb("#5B6CFF");
-        // A cancelled cross-fade leaves the face on the colour it started from; repaint when it no longer matches
-        // (a stale gaming pink would otherwise show on the next plain connect).
-        if (_faceOnKey != _accentKey && !_crossFading)
-        {
-            PaintFaceOn(_accentKey);
-        }
-
-        _ = _faceOn.FadeToAsync(on ? 1 : 0, d, Easing.CubicInOut);
-        _ = _faceIdle.FadeToAsync(on ? 0 : 1, d, Easing.CubicInOut);
-        _glow.Fill = new RadialGradientBrush(new GradientStopCollection
-        {
-            new(tint.WithAlpha(on ? 0.38f : 0.22f), 0f),
-            new(tint.WithAlpha(0.08f), 0.55f),
-            new(tint.WithAlpha(0f), 1f),
-        }, new Point(0.5, 0.5), 0.5);
-        _ = _glow.FadeToAsync(1, d);
-        for (var i = 0; i < 3; i++)
-        {
-            _halos[i].Stroke = new SolidColorBrush(tint.WithAlpha(0.16f - i * 0.04f));
-            _halos[i].Fill = new SolidColorBrush(tint.WithAlpha(0.05f - i * 0.012f));
-            _ripples[i].Stroke = new SolidColorBrush(tint);
-        }
-
-        _arc.Stroke = new LinearGradientBrush(new GradientStopCollection { new(tint, 0f), new(tint.WithAlpha(0f), 1f) }, new Point(0, 0), new Point(1, 1));
-        _ = _arc.FadeToAsync(busy ? 1 : 0, Motion.Ms(250));
-        _eye.State = on ? Domain.Visuals.EyeState.Awake : busy ? Domain.Visuals.EyeState.Seeking : Domain.Visuals.EyeState.Asleep;
-        if (on && animate && !Motion.Reduced)
-        {
-            _ = CelebrateAsync();
-        }
-
-        StartLoop();
-    }
-
-    private async Task CelebrateAsync()
-    {
-        await _core.FadeToAsync(0.92, 60, Easing.CubicOut);
-        await _core.FadeToAsync(1, 100, Easing.CubicOut);
-    }
-
-    private void Press()
-    {
-        try
-        {
-            HapticFeedback.Default.Perform(HapticFeedbackType.Click);
-        }
-        catch (Exception ex) when (ex is FeatureNotSupportedException or PermissionException)
-        {
-        }
-
-        if (!Motion.Reduced)
-        {
-            // A tap without a held press (accessibility, fast taps): give the same kick.
-            _squashX.Impulse(1.2);
-            _squashY.Impulse(-1.6);
-        }
-    }
-
-    private void Release()
-    {
-        // Released with velocity: overshoots a little and settles like a rubber ball.
-        _squashX.To(1, velocity: -1.4);
-        _squashY.To(1, velocity: 2.2);
-    }
-
-    /// <summary>One loop per state: ripples + orbit while busy (60 fps), a slow breath otherwise (30 fps).</summary>
-    private void StartLoop()
-    {
-        this.AbortAnimation(Loop);
-        foreach (var r in _ripples)
-        {
-            r.Opacity = 0;
-            r.Scale = 1;
-        }
-
-        if (Motion.Reduced || !AppVisible)
-        {
-            _arc.Rotation = 0;
-            return;
-        }
-
-        if (_visual == PowerVisual.Busy)
-        {
-            var parent = new Animation { { 0, 1, new Animation(v => _arc.Rotation = v, 0, 360) } };
-            for (var i = 0; i < _ripples.Length; i++)
-            {
-                var ripple = _ripples[i];
-                var start = i * 0.2;
-                parent.Add(start, Math.Min(1, start + 0.6), new Animation(v =>
-                {
-                    ripple.Scale = 1 + (0.62 * v);
-                    ripple.Opacity = 0.6 * (1 - v);
-                }, 0, 1, Easing.CubicOut));
-            }
-
-            parent.Commit(this, Loop, 16, 1600, Easing.Linear, repeat: () => _visual == PowerVisual.Busy && IsLoaded && AppVisible);
-            return;
-        }
-
-        _glow.Scale = 1;
-        _glow.Opacity = 1;
-        foreach (var halo in _halos) { halo.Scale = 1; }
-    }
-
-    private static Brush Brush(string key) => (Brush)Microsoft.Maui.Controls.Application.Current!.Resources[key];
 }

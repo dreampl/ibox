@@ -1,150 +1,99 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView x:Class="JackiVpn.Mobile.Views.HomeView"
-             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:controls="clr-namespace:JackiVpn.Mobile.Controls"
-             xmlns:views="clr-namespace:JackiVpn.Mobile.Views"
-             xmlns:loc="clr-namespace:JackiVpn.Mobile.Localization"
-             xmlns:vm="clr-namespace:JackiVpn.Mobile.ViewModels"
-             x:DataType="vm:HomeViewModel">
-    <Grid RowDefinitions="Auto,*,Auto,Auto" Padding="20,8,20,0">
-        <!-- Horizon: a planet rim glowing at the top (tinted by the connection). -->
-        <Ellipse x:Name="Horizon" Grid.RowSpan="4" WidthRequest="1100" HeightRequest="1100" HorizontalOptions="Center" VerticalOptions="Start"
-                 Margin="0,-1010,0,0" InputTransparent="True" Fill="{DynamicResource Horizon}" />
-        <Ellipse x:Name="HorizonRim" Grid.RowSpan="4" WidthRequest="1100" HeightRequest="1100" HorizontalOptions="Center" VerticalOptions="Start"
-                 Margin="0,-1010,0,0" InputTransparent="True" StrokeThickness="1.2" Stroke="#335B6CFF" />
-
-        <!-- Top bar -->
-        <Grid ColumnDefinitions="Auto,*,Auto" HeightRequest="52">
-            <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" StrokeThickness="0" BackgroundColor="Black" VerticalOptions="Center">
-                <Grid>
-                    <controls:EyeMarkView State="Awake" Animated="False" WidthRequest="21" HeightRequest="21" HorizontalOptions="Center" VerticalOptions="Center" />
-                    <Image x:Name="AccountPhoto" Aspect="AspectFill" IsVisible="False" />
-                </Grid>
-                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnAccountTapped" /></Border.GestureRecognizers>
-            </Border>
-            <Label Grid.Column="1" Text="IBOX" FontFamily="OpenSansSemibold" FontSize="18" VerticalOptions="Center" Margin="12,0" />
-            <Border Grid.Column="2" Style="{StaticResource Chip}" Padding="12,2,6,2" VerticalOptions="Center">
-                <HorizontalStackLayout Spacing="8">
-                    <controls:Icon Name="bolt" Size="16" Color="{DynamicResource Warn}" />
-                    <Label Text="{loc:T Home_Smart}" FontSize="13" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                    <controls:ToggleSwitch IsToggled="{Binding SmartMode}" Scale="0.78" />
-                </HorizontalStackLayout>
-            </Border>
-        </Grid>
-
-        <!-- Hero -->
-        <VerticalStackLayout Grid.Row="1" VerticalOptions="Center" Spacing="0">
-            <FlexLayout x:Name="AccountDevices" Direction="Row" Wrap="Wrap" JustifyContent="Center" IsVisible="False" Margin="0,0,0,8" />
-            <HorizontalStackLayout HorizontalOptions="Center" Spacing="6" HeightRequest="22">
-                <controls:Icon x:Name="StatusIcon" Name="check" Size="16" Color="{DynamicResource Teal}" IsVisible="{Binding IsConnected}" />
-                <Label x:Name="StatusLine" Text="{Binding StatusLine}" FontSize="13" TextColor="{DynamicResource Text2}" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-            <Label Text="{Binding ClaudeProtectionStatus}" IsVisible="{Binding ClaudeProtectionOn}" FontSize="12" TextColor="{DynamicResource Text2}" HorizontalTextAlignment="Center" Margin="12,4" />
-            <Label x:Name="BigText" Text="{Binding BigText}" FontSize="42" FontFamily="OpenSansSemibold" HorizontalOptions="Center"
-                   HorizontalTextAlignment="Center" LineBreakMode="TailTruncation" MaxLines="1" />
-            <Label x:Name="SubText" Text="{Binding SubText}" Style="{StaticResource Caption}" HorizontalOptions="Center" HorizontalTextAlignment="Center"
-                   LineBreakMode="TailTruncation" MaxLines="2" Margin="12,0" />
-            <Border x:Name="ActivityTag" IsVisible="{Binding HasActivity}" HorizontalOptions="Center" Margin="0,10,0,0" Padding="12,5"
-                    StrokeShape="RoundRectangle 14" StrokeThickness="1" BackgroundColor="#14FFFFFF">
-                <HorizontalStackLayout Spacing="6">
-                    <controls:Icon x:Name="ActivityIcon" Name="{Binding ActivityIcon}" Size="16" />
-                    <Label x:Name="ActivityLabel" Text="{Binding ActivityText}" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Border>
-            <controls:PowerButton x:Name="Power" HorizontalOptions="Center" Margin="0,4,0,0" />
-        </VerticalStackLayout>
-
-        <!-- Error -->
-        <VerticalStackLayout Grid.Row="2">
-        <Border IsVisible="{Binding HasOurServer}" BackgroundColor="{DynamicResource Surface}" Stroke="#6622C55E"
-                StrokeShape="RoundRectangle 18" Padding="14,10" Margin="0,0,0,10">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <controls:Icon Name="info" Size="18" Color="{DynamicResource Success}" />
-                <Label Grid.Column="1" Text="{Binding OurServerText}" FontSize="12.5" LineBreakMode="WordWrap" MaxLines="4" />
-                <Button Grid.Column="2" Text="✕" FontSize="12" Padding="8,0" BackgroundColor="Transparent" TextColor="{DynamicResource TextMuted}" Command="{Binding DismissOurServerCommand}" />
-            </Grid>
-        </Border>
-        <Border x:Name="ErrorCard" IsVisible="{Binding HasError}" BackgroundColor="{DynamicResource DangerSoft}" Stroke="#66FB5C7C"
-                StrokeShape="RoundRectangle 18" Padding="14,10" Margin="0,0,0,10">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                <controls:Icon Name="info" Size="18" Color="{DynamicResource Danger}" />
-                <Label Grid.Column="1" Text="{Binding LastError}" FontSize="12.5" LineBreakMode="WordWrap" MaxLines="3" />
-            </Grid>
-        </Border>
-        </VerticalStackLayout>
-
-        <!-- AmneziaVPN is connected while IBOX is idle: one tap connects IBOX (Android then turns Amnezia's VPN off). -->
-        <Border Grid.Row="2" IsVisible="{Binding AmneziaShown}" BackgroundColor="{DynamicResource TealSoft}" Stroke="#6622C55E"
-                StrokeShape="RoundRectangle 18" Padding="14,8" Margin="0,0,0,10">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <Ellipse WidthRequest="8" HeightRequest="8" Fill="{DynamicResource Teal}" VerticalOptions="Center" />
-                <Label Grid.Column="1" Text="{Binding AmneziaText}" FontSize="12.5" LineBreakMode="WordWrap" MaxLines="2" VerticalOptions="Center" />
-                <Button Grid.Column="2" Style="{StaticResource Pill}" Text="{loc:T Amz_Switch}" Command="{Binding SwitchFromAmneziaCommand}" VerticalOptions="Center" />
-            </Grid>
-        </Border>
-
-        <!-- Location + live numbers (one glance, no scrolling) -->
-        <Border x:Name="InfoCard" Grid.Row="3" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Stroke}" StrokeShape="RoundRectangle 24"
-                Padding="16,14" Margin="0,0,0,104">
-            <VerticalStackLayout Spacing="12">
-                <Grid IsVisible="{Binding NexServiceAvailable}" ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                    <views:NexBadge IsVisible="{Binding NexServiceAvailable}" />
-                    <Label Grid.Column="1" Text="{Binding NexPerks}" Style="{StaticResource Caption}" FontSize="10" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                    <Border WidthRequest="42" HeightRequest="42" StrokeShape="RoundRectangle 21" StrokeThickness="0" BackgroundColor="{DynamicResource Surface2}">
-                        <Label x:Name="FlagLabel" Text="{Binding LocationFlag}" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                        <HorizontalStackLayout Spacing="7">
-                            <Label Text="{Binding LocationTitle}" Style="{StaticResource Value}" LineBreakMode="TailTruncation" />
-                            <views:NexBadge IsVisible="{Binding ServerIsNex}" />
-                        </HorizontalStackLayout>
-                        <Label Text="{Binding LocationSubtitle}" Style="{StaticResource Caption}" LineBreakMode="TailTruncation" />
-                    </VerticalStackLayout>
-                    <Button Grid.Column="2" Style="{StaticResource Pill}" Text="{loc:T Home_Change}" Command="{Binding ChooseServerCommand}" VerticalOptions="Center" />
-                </Grid>
-                <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />
-                <Grid x:Name="Stats" ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                    <Grid.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnStatsTapped" />
-                    </Grid.GestureRecognizers>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <controls:Icon Name="down" Size="18" Color="{DynamicResource Teal}" VerticalOptions="Start" Margin="0,2,0,0" />
-                        <VerticalStackLayout Grid.Column="1">
-                            <Label Text="{Binding DownSpeed}" FontFamily="OpenSansSemibold" FontSize="14" LineBreakMode="NoWrap" />
-                            <Label Text="{loc:T Home_Download}" Style="{StaticResource Caption}" FontSize="11" />
-                        </VerticalStackLayout>
-                    </Grid>
-                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <controls:Icon Name="up" Size="18" Color="{DynamicResource Primary2}" VerticalOptions="Start" Margin="0,2,0,0" />
-                        <VerticalStackLayout Grid.Column="1">
-                            <Label Text="{Binding UpSpeed}" FontFamily="OpenSansSemibold" FontSize="14" LineBreakMode="NoWrap" />
-                            <Label Text="{loc:T Home_Upload}" Style="{StaticResource Caption}" FontSize="11" />
-                        </VerticalStackLayout>
-                    </Grid>
-                    <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <controls:Icon Name="clock" Size="18" Color="{DynamicResource Warn}" VerticalOptions="Start" Margin="0,2,0,0" />
-                        <VerticalStackLayout Grid.Column="1">
-                            <Label Text="{Binding LatencyText}" FontFamily="OpenSansSemibold" FontSize="14" LineBreakMode="NoWrap" />
-                            <Label Text="{loc:T Home_Ping}" Style="{StaticResource Caption}" FontSize="11" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" controls:Motion.Press="True">
-                    <Grid.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding OpenUsageCommand}" />
-                    </Grid.GestureRecognizers>
-                    <controls:Icon Name="chart" Size="16" Color="{DynamicResource Text2}" VerticalOptions="Center" />
-                    <Label Grid.Column="1" Text="{Binding UsageLine}" Style="{StaticResource Caption}" FontSize="12" LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                    <controls:Icon Grid.Column="2" Name="chevron" Size="14" Color="{DynamicResource Text3}" VerticalOptions="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IboxSignedIn}">
-                    <Button Style="{StaticResource Pill}" Text="{loc:T Home_MySub}" Command="{Binding OpenSubscriptionCommand}" SemanticProperties.Description="{loc:T Home_MySub}" />
-                    <Button Grid.Column="1" Style="{StaticResource Pill}" Text="{loc:T Home_Music}" Command="{Binding OpenMusicCommand}" SemanticProperties.Description="{loc:T Home_Music}" />
-                </Grid>
-            </VerticalStackLayout>
-        </Border>
+ xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ xmlns:controls="clr-namespace:JackiVpn.Mobile.Controls" xmlns:loc="clr-namespace:JackiVpn.Mobile.Localization"
+ xmlns:vm="clr-namespace:JackiVpn.Mobile.ViewModels" x:DataType="vm:HomeViewModel">
+ <Grid x:Name="HomeLayout" RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="22,8,22,108" RowSpacing="12">
+  <Grid ColumnDefinitions="Auto,*,Auto" HeightRequest="48" FlowDirection="LeftToRight" ColumnSpacing="12">
+   <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20" StrokeThickness="0" BackgroundColor="{DynamicResource Surface2}" VerticalOptions="Center" SemanticProperties.Description="{loc:T Set_Ibox}">
+    <Grid>
+     <controls:Icon Name="user" Size="21" Color="{DynamicResource Text2}" />
+     <Image x:Name="AccountPhoto" Aspect="AspectFill" IsVisible="False" />
     </Grid>
+    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnAccountTapped" /></Border.GestureRecognizers>
+   </Border>
+   <Label Grid.Column="1" Text="IBOX" FontFamily="OpenSansSemibold" FontSize="21" VerticalOptions="Center" />
+   <Border Grid.Column="2" WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" Stroke="{DynamicResource Stroke}" BackgroundColor="{DynamicResource Surface}" VerticalOptions="Center" SemanticProperties.Description="{loc:T Home_Music}">
+    <controls:Icon Name="music" Size="21" Color="{DynamicResource Text2}" />
+    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenMusicCommand}" /></Border.GestureRecognizers>
+   </Border>
+  </Grid>
+  <VerticalStackLayout x:Name="Hero" Grid.Row="1" VerticalOptions="Center" Spacing="8">
+   <controls:Icon x:Name="StatusIcon" Name="shield" Size="28" WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" Color="{DynamicResource Primary2}" />
+   <Label x:Name="StatusLine" Text="{Binding StatusLine}" FontSize="14" TextColor="{DynamicResource Text2}" HorizontalTextAlignment="Center" />
+   <Label x:Name="BigText" Text="{Binding BigText}" FontSize="39" FontFamily="OpenSansSemibold" FlowDirection="LeftToRight" HorizontalTextAlignment="Center" MaxLines="1" />
+   <HorizontalStackLayout HorizontalOptions="Center" Spacing="7" Padding="4,6">
+    <HorizontalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnLocationTapped" /></HorizontalStackLayout.GestureRecognizers>
+    <Label Text="{Binding LocationFlag}" FontSize="16" VerticalOptions="Center" />
+    <Label Text="{Binding LocationTitle}" FontSize="12" MaxLines="1" LineBreakMode="TailTruncation" MaximumWidthRequest="220" TextColor="{DynamicResource Text2}" VerticalOptions="Center" />
+    <controls:Icon Name="chevron" Size="13" Color="{DynamicResource Text2}" />
+   </HorizontalStackLayout>
+   <controls:PowerButton x:Name="Power" HorizontalOptions="Center" Margin="0,4" />
+  </VerticalStackLayout>
+  <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18" Padding="6,4">
+   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+    <Border WidthRequest="42" HeightRequest="42" StrokeShape="RoundRectangle 21" StrokeThickness="0" BackgroundColor="{DynamicResource DownloadSoft}" VerticalOptions="Center">
+     <controls:Icon Name="down" Size="21" Color="{DynamicResource Download}" />
+    </Border>
+    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+     <Label Text="{loc:T Home_Download}" FontSize="11" TextColor="{DynamicResource Text2}" />
+     <Label x:Name="DownloadValue" Text="{Binding DownTotal}" FontSize="17" FlowDirection="LeftToRight" FontFamily="OpenSansSemibold" MaxLines="1" />
+    </VerticalStackLayout>
+   </Grid>
+   <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+    <Border WidthRequest="42" HeightRequest="42" StrokeShape="RoundRectangle 21" StrokeThickness="0" BackgroundColor="{DynamicResource UploadSoft}" VerticalOptions="Center">
+     <controls:Icon Name="up" Size="21" Color="{DynamicResource Upload}" />
+    </Border>
+    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+     <Label Text="{loc:T Home_Upload}" FontSize="11" TextColor="{DynamicResource Text2}" />
+     <Label x:Name="UploadValue" Text="{Binding UpTotal}" FontSize="17" FlowDirection="LeftToRight" FontFamily="OpenSansSemibold" MaxLines="1" />
+    </VerticalStackLayout>
+   </Grid>
+  </Grid>
+  <Border x:Name="InfoCard" Grid.Row="3" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Stroke}" StrokeShape="RoundRectangle 20" Padding="14,12">
+   <VerticalStackLayout x:Name="CardContents" Spacing="0">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+     <Label Text="{Binding LocationFlag}" FontSize="24" VerticalOptions="Center" />
+     <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+      <Label Text="{Binding LocationTitle}" FontSize="14" FontFamily="OpenSansSemibold" MaxLines="1" LineBreakMode="TailTruncation" />
+      <Label Text="{Binding CardDetail}" FontSize="11" TextColor="{DynamicResource Text2}" MaxLines="1" LineBreakMode="TailTruncation" />
+     </VerticalStackLayout>
+     <Button Grid.Column="2" Style="{StaticResource Ghost}" Text="{loc:T Home_Change}" FontSize="12" Padding="8,0" MinimumWidthRequest="48" HeightRequest="44" Command="{Binding ChooseServerCommand}" />
+    </Grid>
+    <VerticalStackLayout x:Name="InfoDetails" IsVisible="False" Spacing="16" Padding="4,12">
+     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+      <Label x:Name="FlagLabel" Text="{Binding LocationFlag}" FontSize="32" VerticalOptions="Center" />
+      <VerticalStackLayout Grid.Column="1" Spacing="4">
+       <Label Text="{Binding LocationTitle}" Style="{StaticResource Section}" />
+       <Label Text="{Binding LocationSubtitle}" Style="{StaticResource Caption}" />
+      </VerticalStackLayout>
+     </Grid>
+     <Label x:Name="SubText" Text="{Binding SubText}" Style="{StaticResource Caption}" />
+     <Grid x:Name="Stats" ColumnDefinitions="*,*,*" ColumnSpacing="10">
+      <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnStatsTapped" /></Grid.GestureRecognizers>
+      <VerticalStackLayout><Label Text="{Binding DownSpeed}" Style="{StaticResource Value}" /><Label Text="{loc:T Home_Download}" Style="{StaticResource Caption}" /></VerticalStackLayout>
+      <VerticalStackLayout Grid.Column="1"><Label Text="{Binding UpSpeed}" Style="{StaticResource Value}" /><Label Text="{loc:T Home_Upload}" Style="{StaticResource Caption}" /></VerticalStackLayout>
+      <VerticalStackLayout Grid.Column="2"><Label Text="{Binding LatencyText}" Style="{StaticResource Value}" /><Label Text="{loc:T Home_Ping}" Style="{StaticResource Caption}" /></VerticalStackLayout>
+     </Grid>
+     <Button Text="{Binding UsageLine}" Command="{Binding OpenUsageCommand}" FontSize="12" />
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><Label Text="{loc:T Home_Smart}" VerticalOptions="Center" /><controls:ToggleSwitch Grid.Column="1" IsToggled="{Binding SmartMode}" /></Grid>
+     <FlexLayout x:Name="CountryChoices" Direction="Row" Wrap="Wrap" JustifyContent="Start" />
+     <FlexLayout x:Name="AccountDevices" Direction="Row" Wrap="Wrap" JustifyContent="Start" />
+     <Border x:Name="ActivityTag" IsVisible="{Binding HasActivity}" StrokeThickness="0" Padding="10" StrokeShape="RoundRectangle 12" BackgroundColor="{DynamicResource PrimarySoft}">
+      <HorizontalStackLayout Spacing="8"><controls:Icon x:Name="ActivityIcon" Name="{Binding ActivityIcon}" Size="18" /><Label x:Name="ActivityLabel" Text="{Binding ActivityText}" FontSize="12" /></HorizontalStackLayout>
+     </Border>
+     <Label Text="{Binding ClaudeProtectionStatus}" IsVisible="{Binding ClaudeProtectionOn}" Style="{StaticResource Caption}" />
+     <Label Text="{Binding NexPerks}" IsVisible="{Binding NexServiceAvailable}" Style="{StaticResource Caption}" />
+     <Button Text="{loc:T Home_MySub}" Command="{Binding OpenSubscriptionCommand}" IsVisible="{Binding IboxSignedIn}" />
+    </VerticalStackLayout>
+   </VerticalStackLayout>
+  </Border>
+  <VerticalStackLayout Grid.Row="4" Spacing="6">
+   <Border x:Name="ErrorCard" IsVisible="{Binding HasError}" BackgroundColor="{DynamicResource DangerSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="12,8">
+    <Label Text="{Binding LastError}" FontSize="11" TextColor="{DynamicResource Danger}" MaxLines="2" LineBreakMode="TailTruncation" />
+   </Border>
+   <Button Text="{Binding AmneziaText}" IsVisible="{Binding AmneziaShown}" Command="{Binding SwitchFromAmneziaCommand}" FontSize="11" />
+   <Label Text="{Binding ClaudeProtectionStatus}" IsVisible="{Binding ClaudeProtectionOn}" FontSize="10" TextColor="{DynamicResource Text2}" MaxLines="1" />
+  </VerticalStackLayout>
+ </Grid>
 </ContentView>

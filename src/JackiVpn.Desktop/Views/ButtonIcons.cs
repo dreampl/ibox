@@ -57,7 +57,7 @@ public static class ButtonIcons
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         FrameworkElement symbol = icon == "telegram"
             ? new Image { Source = TelegramImage, Width = 18, Height = 18 }
-            : new TextBlock { Text = Glyphs.GetValueOrDefault(icon, "\uE946"), FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 };
+            : new TextBlock { Text = Glyphs.GetValueOrDefault(icon, "\uE946"), FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14, FontWeight = FontWeights.Bold };
         symbol.Margin = new Thickness(0, 0, 8, 0);
         symbol.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(symbol);

@@ -179,7 +179,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _s.Settings.Update(x => x with { SplitTunnel = x.SplitTunnel with { Mode = v } });
         if (v != SplitTunnelMode.AllApps)
         {
-            await Shell.Current.GoToAsync("apps");
+            await JackiVpn.Mobile.Services.PageNavigation.OpenAsync("apps");
         }
     }
 
@@ -188,7 +188,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string SelectedAppsText => L.N(L.F("Set_AppsSelected", S.SplitTunnel.Packages.Count));
 
     [RelayCommand]
-    private static Task ChooseAppsAsync() => Shell.Current.GoToAsync("apps");
+    private static Task ChooseAppsAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("apps");
 
     public bool SmartMode
     {
@@ -261,10 +261,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string AutomationsValue => S.Automations.Enabled.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
     [RelayCommand]
-    private static Task OpenRulesAsync() => Shell.Current.GoToAsync("rules");
+    private static Task OpenRulesAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("rules");
 
     [RelayCommand]
-    private static Task OpenAutomationsAsync() => Shell.Current.GoToAsync("automations");
+    private static Task OpenAutomationsAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("automations");
 
     [RelayCommand]
     private async Task ChooseRoutingAsync()
@@ -406,10 +406,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static Task SyncDeviceAsync() => Shell.Current.GoToAsync("ecosystem");
+    private static Task SyncDeviceAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("ecosystem");
 
     [RelayCommand]
-    private static Task OpenUsageAsync() => Shell.Current.GoToAsync("usage");
+    private static Task OpenUsageAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("usage");
 
     [RelayCommand]
     private static void OpenVpnSettings()

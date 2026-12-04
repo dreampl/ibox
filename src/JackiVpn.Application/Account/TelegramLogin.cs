@@ -157,7 +157,7 @@ public sealed class TelegramLogin
             try
             {
                 using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(30));
-                var response=await _http.PostAsync(_prefix+path,new { vh=Hash(verifier),dev=device },ct:timeout.Token).ConfigureAwait(false);
+                var response=await _http.PostAsync(_prefix+path,new { vh=Hash(verifier),dev=device,return_uri=LoginReturn.Callback },ct:timeout.Token).ConfigureAwait(false);
                 if (attempt>=2 || !((int)response.Status is 408 or 429 or 500 or 502 or 503 or 504 || response.Ok && response.Body is null)) { return response; }
             }
             catch(ServiceUnreachableException) when(attempt<2) { ct.ThrowIfCancellationRequested(); }

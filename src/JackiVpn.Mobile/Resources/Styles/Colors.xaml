@@ -3,7 +3,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
     <!-- The shared IBOX dark token set (same values as the Windows and Linux apps): deep navy-slate matte surfaces,
          blue primary, green connected; blue to violet only on the main action. -->
-    <Color x:Key="Bg">#0D1322</Color>
+    <Color x:Key="NavSurface">#1B2A3B</Color>
+    <Color x:Key="Download">#FF8EA5</Color>
+    <Color x:Key="Upload">#C3A0FF</Color>
+    <Color x:Key="DownloadSoft">#3C2635</Color>
+    <Color x:Key="UploadSoft">#302C49</Color>
+    <Color x:Key="Bg">#101720</Color>
     <Color x:Key="BgTop">#111A2C</Color>
     <Color x:Key="Surface">#161F33</Color>
     <Color x:Key="Surface2">#19233A</Color>
@@ -14,7 +19,7 @@
     <Color x:Key="Text">#F1F5F9</Color>
     <Color x:Key="Text2">#94A3B8</Color>
     <Color x:Key="Text3">#64748B</Color>
-    <Color x:Key="Primary">#3B82F6</Color>
+    <Color x:Key="PrimaryColor">#3B82F6</Color>
     <Color x:Key="Primary2">#3B82F6</Color>
     <Color x:Key="Teal">#22C55E</Color>
     <Color x:Key="Teal2">#10B981</Color>
@@ -31,7 +36,6 @@
     <!-- Kept for older pages (Apps, Sync device). -->
     <Color x:Key="Window">#0D1322</Color>
     <Color x:Key="Sidebar">#111930</Color>
-    <Color x:Key="Card">#161F33</Color>
     <Color x:Key="Input">#19233A</Color>
     <Color x:Key="Border">#00263350</Color>
     <Color x:Key="TextSecondary">#94A3B8</Color>

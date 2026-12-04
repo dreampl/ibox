@@ -46,6 +46,7 @@ public sealed class EyeMarkView : GraphicsView
 
     public EyeMarkView()
     {
+        FlowDirection=FlowDirection.LeftToRight;
         BackgroundColor = Colors.Transparent;
         InputTransparent = true;
         Drawable = new Painter(this);

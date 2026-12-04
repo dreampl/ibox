@@ -7,7 +7,7 @@
              xmlns:vm="clr-namespace:JackiVpn.Mobile.ViewModels"
              x:DataType="vm:SettingsViewModel">
     <ScrollView>
-        <VerticalStackLayout Padding="20,8,20,130">
+        <VerticalStackLayout x:Name="SettingsContent" Padding="20,8,20,112">
             <Grid HeightRequest="52">
                 <Label Text="{loc:T Set_Title}" Style="{StaticResource Title}" VerticalOptions="Center" />
             </Grid>
@@ -111,7 +111,7 @@
             </controls:SettingGroup>
 
             <controls:SettingGroup Header="{loc:T Set_Account}">
-                <controls:SettingRow Icon="devices" Tint="{DynamicResource Primary}" Title="{loc:T Set_Ibox}" Subtitle="{loc:T Set_IboxHint}" Command="{Binding OpenIboxAccountCommand}" />
+                <controls:SettingRow Icon="devices" Tint="{DynamicResource PrimaryColor}" Title="{loc:T Set_Ibox}" Subtitle="{loc:T Set_IboxHint}" Command="{Binding OpenIboxAccountCommand}" />
                 <controls:SettingRow Icon="up" Tint="{DynamicResource Primary2}" Title="{loc:T Set_Export}" Subtitle="{loc:T Set_ExportHint}" Command="{Binding ExportAccountCommand}" />
                 <controls:SettingRow Icon="down" Tint="{DynamicResource Teal}" Title="{loc:T Set_Import}" Subtitle="{loc:T Set_ImportHint}" Command="{Binding ImportAccountCommand}" />
             </controls:SettingGroup>
