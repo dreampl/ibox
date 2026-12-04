@@ -319,13 +319,8 @@ public sealed class UsagePage : AnimatedPage
         Command = new Command(() => _ = action()),
     };
 
-    private static Border Card(View content) => new()
+    private static Border Card(View content) => new SurfaceCard
     {
-        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 },
-        Stroke = Rtl.Res("Stroke"),
-        StrokeThickness = 1,
-        BackgroundColor = Rtl.Res("Surface"),
-        Padding = new Thickness(18, 16),
         Content = content,
     };
 

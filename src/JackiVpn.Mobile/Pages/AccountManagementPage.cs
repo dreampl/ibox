@@ -140,8 +140,7 @@ public sealed class AccountManagementPage : ContentPage
     private static Label Text(string value, bool heading = false) => new() { Text = value, LineBreakMode = LineBreakMode.WordWrap, FontAttributes = heading ? FontAttributes.Bold : FontAttributes.None, FontSize = heading ? 17 : 13 };
     private static Border Card(View body)
     {
-        var card = new Border { Content = body, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 }, StrokeThickness = 1 };
-        card.SetDynamicResource(StyleProperty, "Card"); return card;
+        return new SurfaceCard {Content=body};
     }
     private static void Require(ApiResult result) { if (!result.Ok) { throw new InvalidOperationException(result.Error); } }
     private static string Volume(JsonNode? value, bool unlimited = false) => long.TryParse(value?.ToString(), out var bytes) ? bytes == 0 && unlimited ? "∞" : $"{bytes / 1073741824d:0.##} GB" : "Not reported";

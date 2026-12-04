@@ -8,20 +8,17 @@
              x:DataType="vm:ServersViewModel">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Padding="20,8,20,0" RowSpacing="12">
         <!-- Header -->
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" HeightRequest="52">
-            <VerticalStackLayout VerticalOptions="Center">
-                <Label Text="{loc:T Servers_Title}" Style="{StaticResource Title}" />
-                <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
-            </VerticalStackLayout>
-            <Border Grid.Column="1" WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 15" BackgroundColor="{DynamicResource Surface2}" Stroke="{DynamicResource Stroke}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" HeightRequest="64">
+            <controls:PageHeading Title="{loc:T Servers_Title}" Subtitle="{Binding Summary}" />
+            <Border Grid.Column="1" Style="{StaticResource IconAction}">
                 <controls:Icon Name="plus" Size="20" />
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding ImportCommand}" />
                 </Border.GestureRecognizers>
             </Border>
-            <Border x:Name="TestButton" Grid.Column="2" WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 15" StrokeThickness="0" Background="{DynamicResource PrimaryGradient}">
+            <Border x:Name="TestButton" Grid.Column="2" Style="{StaticResource IconAction}" Background="{DynamicResource PrimaryGradient}">
                 <Grid>
-                    <controls:Icon Name="bolt" Size="20" IsVisible="{Binding IsTesting, Converter={StaticResource Not}}" />
+                    <controls:Icon Name="bolt" Size="20" Color="White" IsVisible="{Binding IsTesting, Converter={StaticResource Not}}" />
                     <ActivityIndicator IsRunning="{Binding IsTesting}" IsVisible="{Binding IsTesting}" Color="White" WidthRequest="24" HeightRequest="24" />
                 </Grid>
                 <Border.GestureRecognizers>
@@ -51,9 +48,9 @@
 
         <!-- The list sits on a sheet-like surface with a handle, as in the reference design. -->
         <Label Grid.Row="4" Text="{Binding Message}" IsVisible="{Binding HasMessage}" FontSize="12" TextColor="{DynamicResource Text2}" MaxLines="2" />
-        <Border Grid.Row="5" StrokeShape="RoundRectangle 28,28,0,0" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Stroke}" Margin="-8,0" Padding="12,0">
+        <Border Grid.Row="5" BackgroundColor="Transparent" StrokeThickness="0" Padding="0">
             <Grid RowDefinitions="Auto,*">
-                <Border WidthRequest="40" HeightRequest="5" StrokeShape="RoundRectangle 3" StrokeThickness="0" BackgroundColor="#33FFFFFF" HorizontalOptions="Center" Margin="0,10,0,0" />
+                <BoxView HeightRequest="0" IsVisible="False" />
                 <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
                     <CollectionView x:Name="List" ItemsSource="{Binding Groups}" IsGrouped="True" SelectionMode="None" ItemSizingStrategy="MeasureFirstItem">
                         <CollectionView.EmptyView>

@@ -17,9 +17,9 @@ internal static class Appearance
         app.UserAppTheme=theme==Theme.System?AppTheme.Unspecified:theme==Theme.Light?AppTheme.Light:AppTheme.Dark;
         var light=app.RequestedTheme==AppTheme.Light;
         if (ReferenceEquals(app,_lastApp) && _choice==theme && _wasLight==light) { return; }
-        var values=light ? new Dictionary<string,string> { ["Bg"]="#ECEEF1",["BgTop"]="#F4F5F7",["Surface"]="#FFFFFF",["Surface2"]="#F0F2F5",["Surface3"]="#E0E5EB",["Text"]="#121417",["Text2"]="#59636F",["Text3"]="#626D79",["Divider"]="#DCE1E6",["NavSurface"]="#FFFFFF",["PrimarySoft"]="#E0F1FE",["TealSoft"]="#DDF4EF",["DangerSoft"]="#FDE9EE",["Download"]="#C74260",["Upload"]="#8051C6" }
-            : new Dictionary<string,string> { ["Bg"]="#0E1011",["BgTop"]="#141719",["Surface"]="#1A1D20",["Surface2"]="#23272B",["Surface3"]="#30383D",["Text"]="#F1F3F4",["Text2"]="#B1BBC5",["Text3"]="#99A6B3",["Divider"]="#353D44",["NavSurface"]="#1A1D20",["PrimarySoft"]="#183D5C",["TealSoft"]="#123C38",["DangerSoft"]="#462A35",["Download"]="#FF8EA5",["Upload"]="#C3A0FF" };
-        var accents=light ? new Dictionary<string,string> { ["Primary2"]="#0078B8",["Teal"]="#087D6D",["Teal2"]="#087D6D",["Gaming"]="#BE185D",["Streaming"]="#0369A1",["Eco"]="#166534",["Work"]="#0078B8",["Warn"]="#92400E",["Danger"]="#B91C1C" }
+        var values=light ? new Dictionary<string,string> { ["Bg"]="#F2F5FA",["BgTop"]="#F8FAFD",["Surface"]="#FFFFFF",["Surface2"]="#EDF2F8",["Surface3"]="#DFE7F1",["Text"]="#172032",["Text2"]="#536176",["Text3"]="#637087",["Divider"]="#E1E7F0",["NavSurface"]="#FFFFFF",["PrimarySoft"]="#E6EEFC",["TealSoft"]="#DDF4EF",["DangerSoft"]="#FDE9EE",["Download"]="#1769DA",["Upload"]="#536D96" }
+            : new Dictionary<string,string> { ["Bg"]="#11151C",["BgTop"]="#161D27",["Surface"]="#1B2431",["Surface2"]="#242F3F",["Surface3"]="#334157",["Text"]="#F2F6FC",["Text2"]="#B5C3D8",["Text3"]="#9DACBF",["Divider"]="#344156",["NavSurface"]="#1B2431",["PrimarySoft"]="#213F67",["TealSoft"]="#123C38",["DangerSoft"]="#462A35",["Download"]="#88B8FF",["Upload"]="#B5C3D8" };
+        var accents=light ? new Dictionary<string,string> { ["Primary2"]="#1769DA",["Teal"]="#087D6D",["Teal2"]="#087D6D",["Gaming"]="#BE185D",["Streaming"]="#0369A1",["Eco"]="#166534",["Work"]="#1769DA",["Warn"]="#92400E",["Danger"]="#B91C1C" }
             : new Dictionary<string,string> { ["Primary2"]="#60A5FA",["Teal"]="#22C55E",["Teal2"]="#10B981",["Gaming"]="#F43F7A",["Streaming"]="#38BDF8",["Eco"]="#86EFAC",["Work"]="#60A5FA",["Warn"]="#F59E0B",["Danger"]="#EF4444" };
         foreach(var pair in accents) { app.Resources[pair.Key]=Color.FromArgb(pair.Value); }
         app.Resources["PrimaryColor"]=app.Resources["Primary2"];
@@ -27,12 +27,12 @@ internal static class Appearance
             app.Resources[brush]=new SolidColorBrush((Color)app.Resources[key]);
         app.Resources["Success"]=app.Resources["Teal"];app.Resources["Warning"]=app.Resources["Warn"];app.Resources["Accent"]=app.Resources["Primary2"];
         foreach(var pair in values) { app.Resources[pair.Key]=Color.FromArgb(pair.Value); app.Resources[pair.Key+"Brush"]=new SolidColorBrush(Color.FromArgb(pair.Value)); }
-        app.Resources["DownloadSoft"]=Color.FromArgb(light?"#FDE6ED":"#3C2635");
-        app.Resources["UploadSoft"]=Color.FromArgb(light?"#EEE6FC":"#302C49");
-        app.Resources["Stroke"]=Colors.Transparent;
+        app.Resources["DownloadSoft"]=app.Resources["UploadSoft"]=app.Resources["PrimarySoft"];
+        app.Resources["Stroke"]=Color.FromArgb(light?"#E4EAF3":"#314056");
         foreach(var (alias,key) in new[] { ("Window","Bg"),("Sidebar","BgTop"),("Input","Surface2"),("TextSecondary","Text2"),("TextMuted","Text3") }) { app.Resources[alias]=app.Resources[key]; }
         app.Resources["Border"]=app.Resources["Stroke"];app.Resources["AccentSoft"]=app.Resources["PrimarySoft"];
         app.Resources["PageGradient"]=new LinearGradientBrush(new GradientStopCollection { new(Color.FromArgb(values["BgTop"]),0),new(Color.FromArgb(values["Bg"]),1) },new Point(0,0),new Point(1,1));
+        app.Resources["HeroSurface"]=new LinearGradientBrush(new GradientStopCollection {new(Color.FromArgb(light?"#F0F5FF":"#1A2D48"),0),new(Color.FromArgb(light?"#E4EEFC":"#203853"),1)},new Point(0,0),new Point(1,1));
         app.Resources["BottomScrim"]=new LinearGradientBrush(new GradientStopCollection { new GradientStop(Colors.Transparent,0),new GradientStop(Color.FromArgb(values["Bg"]),1) },new Point(0,0),new Point(0,1));
         _choice=theme;_wasLight=light;_lastApp=app;
         Changed?.Invoke(null,EventArgs.Empty);

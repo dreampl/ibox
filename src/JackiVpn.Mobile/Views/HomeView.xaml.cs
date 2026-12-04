@@ -25,6 +25,9 @@ public partial class HomeView : ContentView
         Power.Tapped += OnPowerTapped;
         HoldGesture.Attach(InfoCard,ShowDetailsAsync);
         SizeChanged+=(_,_)=>FitHome();
+        HeroCard.SizeChanged+=(_,_)=>FitHome();
+        Power.SizeChanged+=(_,_)=>PositionGlobe();
+        Hero.SizeChanged+=(_,_)=>PositionGlobe();
         SemanticProperties.SetHint(InfoCard,L.IsPersian?"برای جزئیات کامل نگه دارید":"Hold for full server details");
 
 #if ANDROID
@@ -60,16 +63,34 @@ public partial class HomeView : ContentView
         };
     }
 
-    public void SetActive(bool active) { Power.SetActive(active);_vm.SetVisible(active); }
+    public void SetActive(bool active) { Power.SetActive(active);Globe.SetActive(active);_vm.SetVisible(active); }
     private void FitHome()
     {
         var shortScreen=Height>0 && Height<740;
         var compact=Height>0 && Height<620;
-        Power.WidthRequest=Power.HeightRequest=compact?112:shortScreen?164:204;
+        HeroCard.Padding=compact?0:12;
+        HomeLayout.Padding=new Thickness(22,8,22,compact?96:108);
+        LocationPicker.Padding=compact?new Thickness(4,0):new Thickness(4,6);
+        TransferCard.Padding=compact?new Thickness(12,8):new Thickness(14,10);
+        InfoCard.Padding=compact?new Thickness(12,8):new Thickness(16,12);
+        StatusLine.FontSize=compact?12:14;
         StatusIcon.IsVisible=!compact;
         Hero.Spacing=shortScreen?4:8;
-        BigText.FontSize=compact?30:shortScreen?34:39;
+        BigText.FontSize=compact?26:shortScreen?34:39;
         HomeLayout.RowSpacing=shortScreen?8:12;
+        if(HeroCard.Height<=0 || HeroCard.Width<=0) {return;}
+        var children=Hero.Children.OfType<View>().Where(v=>v.IsVisible).ToArray();
+        var width=Math.Max(1,HeroCard.Width-HeroCard.Padding.HorizontalThickness);
+        var occupied=children.Where(v=>v!=Power).Sum(v=>((IView)v).Measure(width,double.PositiveInfinity).Height);
+        var available=HeroCard.Height-HeroCard.Padding.VerticalThickness-occupied-(children.Length-1)*Hero.Spacing-Power.Margin.VerticalThickness-4;
+        var size=Math.Clamp(available,112,216);
+        if(Math.Abs(Power.HeightRequest-size)>.5) {Power.WidthRequest=Power.HeightRequest=size;}
+    }
+    private void PositionGlobe()
+    {
+        double x=Power.Width/2,y=Power.Height/2;
+        for(Element? node=Power;node is VisualElement view && node!=this;node=node.Parent) {x+=view.X;y+=view.Y;}
+        Globe.SetCenter(new Point(x,y));
     }
     private async void OnLocationTapped(object? sender,TappedEventArgs e)
     {
@@ -164,6 +185,8 @@ public partial class HomeView : ContentView
     {
         switch (e.PropertyName)
         {
+            case nameof(HomeViewModel.CountryCode) or nameof(HomeViewModel.IsConnected):
+                Globe.SetCountry(_vm.IsConnected?_vm.CountryCode:null); break;
             case nameof(HomeViewModel.IsBusy) or nameof(HomeViewModel.SelectedCountry): RenderCountries(); break;
             case nameof(HomeViewModel.PowerVisual) or nameof(HomeViewModel.AccentGradient):
                 Apply(animate: true);
@@ -199,6 +222,7 @@ public partial class HomeView : ContentView
 
     private void Apply(bool animate)
     {
+        Globe.SetCountry(_vm.IsConnected?_vm.CountryCode:null);
         var look = (_vm.PowerVisual, _vm.AccentGradient);
         if (animate && look == _look)
         {

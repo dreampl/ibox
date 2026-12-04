@@ -11,14 +11,11 @@
         <ScrollView>
             <VerticalStackLayout Padding="20,8,20,130" Spacing="12">
                 <!-- Header -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HeightRequest="52">
-                    <VerticalStackLayout VerticalOptions="Center">
-                        <Label Text="{loc:T Subs_Title}" Style="{StaticResource Title}" />
-                        <Label Text="{loc:T Subs_Subtitle}" Style="{StaticResource Caption}" />
-                    </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HeightRequest="64">
+                    <controls:PageHeading Title="{loc:T Subs_Title}" Subtitle="{loc:T Subs_Subtitle}" />
                     <Border x:Name="SyncButton" Grid.Column="1" HeightRequest="42" Padding="14,0" StrokeShape="RoundRectangle 15" StrokeThickness="0" Background="{DynamicResource PrimaryGradient}" VerticalOptions="Center">
                         <HorizontalStackLayout Spacing="8">
-                            <controls:Icon Name="sync" Size="18" />
+                            <controls:Icon Name="sync" Size="18" Color="White" />
                             <Label Text="{loc:T Subs_Sync}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="White" VerticalOptions="Center" />
                         </HorizontalStackLayout>
                         <Border.GestureRecognizers>
@@ -40,7 +37,7 @@
                         </Border>
                         <Border x:Name="AddButton" Grid.Column="3" WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 13" StrokeThickness="0" Background="{DynamicResource PrimaryGradient}">
                             <Grid>
-                                <controls:Icon Name="plus" Size="18" IsVisible="{Binding IsBusy, Converter={StaticResource Not}}" />
+                                <controls:Icon Name="plus" Size="18" Color="White" IsVisible="{Binding IsBusy, Converter={StaticResource Not}}" />
                                 <controls:OrbView State="Working" IsVisible="{Binding IsBusy}" Tint="White" WidthRequest="22" HeightRequest="22" />
                             </Grid>
                             <Border.GestureRecognizers>
@@ -67,13 +64,13 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
                                         <Ellipse WidthRequest="9" HeightRequest="9" Fill="{Binding StatusColor}" VerticalOptions="Center" />
                                         <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
-                                            <HorizontalStackLayout Spacing="6">
-                                                <Label Text="{Binding Name}" Style="{StaticResource Value}" LineBreakMode="TailTruncation" />
-                                                <views:NexBadge IsVisible="{Binding IsNex}" VerticalOptions="Center" />
-                                                <Border StrokeShape="RoundRectangle 7" StrokeThickness="0" Padding="7,1" Background="{DynamicResource PrimaryGradient}" IsVisible="{Binding IsOfficial}" VerticalOptions="Center">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                                <Label Text="{Binding Name}" Style="{StaticResource Value}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                                <views:NexBadge Grid.Column="1" IsVisible="{Binding IsNex}" VerticalOptions="Center" />
+                                                <Border Grid.Column="2" StrokeShape="RoundRectangle 7" StrokeThickness="0" Padding="7,1" Background="{DynamicResource PrimaryGradient}" IsVisible="{Binding IsOfficial}" VerticalOptions="Center">
                                                     <Label Text="{loc:T Badge_Official}" FontSize="10" TextColor="White" FontFamily="OpenSansSemibold" />
                                                 </Border>
-                                            </HorizontalStackLayout>
+                                            </Grid>
                                             <Label Text="{Binding Provider}" Style="{StaticResource Caption}" FontSize="11" />
                                         </VerticalStackLayout>
                                         <controls:OrbView Grid.Column="2" State="Weaving" IsVisible="{Binding IsRefreshing}" Tint="{DynamicResource Primary2}" WidthRequest="22" HeightRequest="22" />

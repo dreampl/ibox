@@ -29,7 +29,7 @@ public class MainActivity : MauiAppCompatActivity
         var light=Microsoft.Maui.Controls.Application.Current?.RequestedTheme==AppTheme.Light;
         if(!OperatingSystem.IsAndroidVersionAtLeast(35))
         {
-            var color=Android.Graphics.Color.ParseColor(light?"#ECEEF1":"#0E1011");
+            var color=Android.Graphics.Color.ParseColor(light?"#F2F5FA":"#11151C");
             Window.SetStatusBarColor(color);Window.SetNavigationBarColor(color);Window.StatusBarContrastEnforced=false;
         }
         Window.NavigationBarContrastEnforced=false;

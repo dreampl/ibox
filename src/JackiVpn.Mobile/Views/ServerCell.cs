@@ -78,9 +78,8 @@ public sealed class ServerCell : ContentView
         }, 1, 0);
         grid.Add(new VerticalStackLayout {WidthRequest=52,Spacing=4,VerticalOptions=LayoutOptions.Center,Children={_latency,new Grid {HorizontalOptions=LayoutOptions.Center,Children={_bars,_testing}}}}, 2, 0);
         grid.Add(starHit, 3, 0);
-        _card = new Border
+        _card = new SurfaceCard
         {
-            StrokeShape = new RoundRectangle { CornerRadius = 18 },
             StrokeThickness = 1,
             Padding = new Thickness(12, 10, 6, 10),
             Margin = new Thickness(0, 0, 0, 8),

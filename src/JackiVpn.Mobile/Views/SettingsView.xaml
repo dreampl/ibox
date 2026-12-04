@@ -8,9 +8,7 @@
              x:DataType="vm:SettingsViewModel">
     <ScrollView>
         <VerticalStackLayout x:Name="SettingsContent" Padding="20,8,20,112">
-            <Grid HeightRequest="52">
-                <Label Text="{loc:T Set_Title}" Style="{StaticResource Title}" VerticalOptions="Center" />
-            </Grid>
+            <controls:PageHeading Title="{loc:T Set_Title}" />
             <Border IsVisible="{Binding ShowApplyHint}" BackgroundColor="{DynamicResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="14,10" Margin="0,4,0,0">
                 <Label Text="{loc:T Set_ApplyHint}" FontSize="12.5" />
             </Border>
