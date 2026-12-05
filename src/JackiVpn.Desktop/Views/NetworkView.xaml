@@ -70,14 +70,14 @@
                     <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding MatchTimeZone}">
                         <StackPanel>
                             <TextBlock Text="Match time zone to server" />
-                            <TextBlock Text="While connected, the clock's time zone follows the server's location, so apps and sites see a local time that fits the IP. Your own zone comes back on disconnect. Needs the service." Style="{StaticResource Text.Hint}" TextWrapping="Wrap" />
+                            <TextBlock Text="While connected, the clock's time zone follows the server's location, so apps and sites see a local time that fits the IP. Your own zone comes back on disconnect. Needs the service." Foreground="{DynamicResource B.TextSecondary}" TextWrapping="Wrap" />
                         </StackPanel>
                     </CheckBox>
                     <Border Style="{StaticResource Separator.Line}" />
                     <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding DetectOtherApps}">
                         <StackPanel>
                             <TextBlock Text="Notice when another app or the router uses our servers" />
-                            <TextBlock Text="While IBOX is off, the public address is checked at start and when the network changes." Style="{StaticResource Text.Hint}" TextWrapping="Wrap" />
+                            <TextBlock Text="While IBOX is off, the public address is checked at start and when the network changes." Foreground="{DynamicResource B.TextSecondary}" TextWrapping="Wrap" />
                         </StackPanel>
                     </CheckBox>
                     <Border Style="{StaticResource Separator.Line}" />
@@ -121,6 +121,8 @@
             <v:ClaySurface>
                 <StackPanel>
                     <TextBlock Text="Kill switch" Style="{StaticResource Text.Section}" />
+                    <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding ClaudeGuardEnabled}" Content="Block Claude internet access without VPN (this PC)" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding ClaudeGuardStatus}" Foreground="{DynamicResource B.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" />
                     <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding ProtectOnDrop}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Protect apps when the connection drops (recommended)" Style="{StaticResource Text.Label}" />
@@ -161,7 +163,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,-4,0,12">
                         <Button Content="Who is using this port?" Command="{Binding CheckPortCommand}" Padding="12,5" />
                     </StackPanel>
-                    <TextBlock Text="{Binding PortStatus}" Style="{StaticResource Text.Hint}" TextWrapping="Wrap" Margin="0,0,0,12"
+                    <TextBlock Text="{Binding PortStatus}" Foreground="{DynamicResource B.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"
                                Visibility="{Binding PortStatus, Converter={StaticResource Null2Vis}}" />
                     <TextBlock Text="Bypass list" Style="{StaticResource Text.Label}" />
                     <TextBox Text="{Binding BypassList}" Style="{StaticResource TextBox.Mono}" Margin="0,6,0,0" TextWrapping="Wrap" />

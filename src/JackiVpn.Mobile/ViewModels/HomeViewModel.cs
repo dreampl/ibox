@@ -14,6 +14,9 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly MobileServices _s;
     private readonly IDispatcherTimer _clock;
     private DateTimeOffset? _since;
+    private bool _visible=true;
+    public void SetVisible(bool visible) { _visible=visible;UpdateClock(); }
+    private void UpdateClock() {if(_visible && IsConnected && Controls.PowerButton.AppVisible) _clock.Start();else _clock.Stop();}
     private double _smoothDown;
     private double _smoothUp;
 
@@ -25,13 +28,16 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty] private string _serverName = "—";
     [ObservableProperty] private string _protocol = "—";
     [ObservableProperty] private string _duration = "00:00";
+    [NotifyPropertyChangedFor(nameof(CompactDetail))]
     [ObservableProperty] private string _latencyText = "—";
     [ObservableProperty] private Color _latencyColor = Colors.Gray;
     [ObservableProperty] private string? _countryCode;
     [ObservableProperty] private string? _countryName;
     [ObservableProperty] private string? _locationDetail;
     [ObservableProperty] private string? _publicIp;
+    [NotifyPropertyChangedFor(nameof(CompactDetail))]
     [ObservableProperty] private string _downSpeed = "0 B/s";
+    [NotifyPropertyChangedFor(nameof(CompactDetail))]
     [ObservableProperty] private string _upSpeed = "0 B/s";
     [ObservableProperty] private string _downTotal = "0 B";
     [ObservableProperty] private string _upTotal = "0 B";
@@ -56,25 +62,70 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty] private string _speedPing = "—";
     private CancellationTokenSource? _speedCts;
 
+    public sealed record CountryOption(string Code,string Name) { public string Label=>Fmt.Flag(Code)+" "+Name; }
+    public IReadOnlyList<CountryOption> Countries { get; private set; }=[];
+    public event EventHandler? CountriesChanged;
+    [ObservableProperty] private string? _selectedCountry;
+    public bool HasCountryChoices=>Countries.Count>1;
+    public string CountryPrompt=>L.IsPersian?"از کدام کشور وصل شویم؟":"Where would you like to connect?";
+    public string CompactDetail=>IsConnected?$"↓ {DownSpeed} · ↑ {UpSpeed} · {LatencyText}":L.IsPersian?"برای جزئیات نگه دار":"Hold for details";
+    private DateTimeOffset _countriesAt;
+    public async Task RefreshCountriesAsync(bool force=false)
+    {
+        if(!force && DateTimeOffset.UtcNow-_countriesAt<TimeSpan.FromSeconds(30)) {return;}
+        await _s.InitializeAsync();
+        var all=await _s.Profiles.GetAllAsync(_s.Lifetime);
+        var choices=all.Where(p=>p.SyncState!=Domain.Profiles.ProfileSyncState.RemovedByProvider && p.Origin.ProviderId!=Application.Workplace.SecondVpnService.OwnedTag)
+            .Select(p=>Application.Smart.CountrySelection.Country(p,_s.Insights.Get(p.Fingerprint)?.Exit?.CountryCode)).Where(c=>c is { Length:2 }).Select(c=>c!.ToUpperInvariant()).Distinct().Order().Select(c=>new CountryOption(c,CountryLabel(c))).ToList();
+        Countries=choices;_countriesAt=DateTimeOffset.UtcNow;
+        if(SelectedCountry is not null && !choices.Any(c=>c.Code==SelectedCountry)) { SelectedCountry=null; }
+        OnPropertyChanged(nameof(HasCountryChoices));OnPropertyChanged(nameof(CountryPrompt));CountriesChanged?.Invoke(this,EventArgs.Empty);
+    }
+    private static string CountryLabel(string code)
+    {
+        if(L.IsPersian && (code switch { "NL"=>"هلند","DE"=>"آلمان","US"=>"آمریکا","GB"=>"بریتانیا","FR"=>"فرانسه","FI"=>"فنلاند","TR"=>"ترکیه","CA"=>"کانادا","AE"=>"امارات","SE"=>"سوئد","JP"=>"ژاپن","SG"=>"سنگاپور",_=>null }) is { } fa) { return fa; }
+        try { return new System.Globalization.RegionInfo(code).EnglishName; } catch(ArgumentException) { return code; }
+    }
+    public async Task ConnectSmartAsync()
+    {
+        if(IsBusy) return;
+        SelectedCountry=null;SmartMode=true;
+        if(IsConnected) await _s.Orchestrator.DisconnectAsync();
+        await ConnectAsync(new ConnectRequest {Smart=true,PreferRelay=true});
+    }
+    public async Task ConnectCountryAsync(string code)
+    {
+        if(IsBusy || !Countries.Any(c=>c.Code==code)) { return; }
+        SelectedCountry=code;
+        if(IsConnected) { await _s.Orchestrator.DisconnectAsync(); }
+        await ConnectAsync(new ConnectRequest { CountryCode=code, Smart=true, PreferRelay=true });
+    }
+
+    public bool ClaudeProtectionOn=>_s.Settings.Current.KillSwitch.ClaudeOfflineBlock;
+    public string ClaudeProtectionStatus=>Localization.L.Guard(_s.ClaudeGuard.Status);
+
     public HomeViewModel(MobileServices services)
     {
         _s = services;
         services.Ibox.SignInChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(IboxSignedIn)));
         _clock = Microsoft.Maui.Controls.Application.Current!.Dispatcher.CreateTimer();
         _clock.Interval = TimeSpan.FromSeconds(1);
+        Controls.PowerButton.VisibilityChanged+=(_,_)=>Fmt.OnUi(UpdateClock);
         _clock.Tick += (_, _) =>
         {
             Duration = _since is { } t ? Fmt.Clock(DateTimeOffset.UtcNow - t) : "00:00";
             Raise(nameof(BigText), BigText);
         };
         services.Orchestrator.StatusChanged += (_, st) => Fmt.OnUi(() => Apply(st));
+        services.ClaudeGuard.Changed+=(_,_)=>Fmt.OnUi(()=> { OnPropertyChanged(nameof(ClaudeProtectionOn));OnPropertyChanged(nameof(ClaudeProtectionStatus)); });
         services.Settings.Changed += (_, _) => Fmt.OnUi(() =>
         {
-            OnPropertyChanged(nameof(SmartMode));
+            OnPropertyChanged(nameof(SmartMode));OnPropertyChanged(nameof(EcoOn));OnPropertyChanged(nameof(EcoLabel));
             _ = RefreshSelectionAsync();
         });
         services.SubscriptionService.Updated += (_, _) => Fmt.OnUi(() =>
         {
+            _ = RefreshCountriesAsync(force:true);
             _ = RefreshNexServiceAsync();
             _ = RefreshNexProfileAsync(_nexProfileId, true);
         });
@@ -108,7 +159,7 @@ public sealed partial class HomeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static Task OpenUsageAsync() => Shell.Current.GoToAsync("usage");
+    private static Task OpenUsageAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("usage");
 
     /// <summary>Signed in with Telegram: only then the music and subscription buttons show.</summary>
     public bool IboxSignedIn => _s.Ibox.SignedIn;
@@ -122,7 +173,20 @@ public sealed partial class HomeViewModel : ObservableObject
     public bool IsConnected => State == ConnectionState.Connected;
 
     /// <summary>Hero line: the session timer while connected, otherwise the state.</summary>
-    public string BigText => IsConnected ? L.N(Duration) : StatusTitle;
+    public string BigText => State switch
+    {
+        ConnectionState.Connected => _since is {} started?(DateTimeOffset.UtcNow-started).ToString(@"hh\:mm\:ss"):"00:00:00",
+        ConnectionState.Preparing when SmartMode || SelectedCountry is not null || _last.SmartModeActive => L.Get("St_Testing"),
+        ConnectionState.Preparing or ConnectionState.Recovering => L.Get("St_Preparing"),
+        ConnectionState.Testing => L.Get(SmartMode || SelectedCountry is not null || _last.SmartModeActive?"St_Testing":"Home_TestingConnection"),
+        ConnectionState.Connecting => L.Get("St_Connecting"),
+        ConnectionState.Reconnecting => L.Get("St_Reconnecting"),
+        ConnectionState.SwitchingServer => L.Get("St_Switching"),
+        ConnectionState.Disconnecting => L.Get("St_Disconnecting"),
+        ConnectionState.Faulted => L.Get("St_Failed"),
+        _ => "00:00:00",
+    };
+    public string CardDetail=>IsConnected?$"{ServerName} · {LatencyText}":SmartMode?L.Get("Home_AutoServerDetail"):SelectionDetail;
 
     /// <summary>Under the hero: the exit IP while connected, otherwise what to do.</summary>
     public string SubText => IsConnected
@@ -193,8 +257,10 @@ public sealed partial class HomeViewModel : ObservableObject
         Raise(nameof(AccentColor), AccentColor);
         Raise(nameof(PowerVisual), PowerVisual);
         Raise(nameof(LocationTitle), LocationTitle);
+        OnPropertyChanged(nameof(CardDetail));
         Raise(nameof(LocationSubtitle), LocationSubtitle);
         Raise(nameof(LocationFlag), LocationFlag);
+        Raise(nameof(CompactDetail),CompactDetail);
     }
 
     private readonly Dictionary<string, object?> _raised = [];
@@ -213,6 +279,7 @@ public sealed partial class HomeViewModel : ObservableObject
     /// <summary>Re-reads every text after a language switch.</summary>
     public void Relocalize()
     {
+        _countriesAt=default;_ = RefreshCountriesAsync(force:true);
         OnPropertyChanged(nameof(NexPerks));
         Apply(_s.Orchestrator.Status);
         _ = RefreshSelectionAsync();
@@ -263,6 +330,17 @@ public sealed partial class HomeViewModel : ObservableObject
 
     public bool HasLocationDetail => !string.IsNullOrEmpty(LocationDetail);
 
+    public bool EcoOn=>_s.Settings.Current.Traffic.Mode==Domain.Usage.TrafficMode.Eco;
+    public string EcoLabel=>EcoOn?(L.IsPersian?"کم‌مصرف روشن":"Data saver on"):string.Empty;
+    [RelayCommand]
+    private async Task ToggleEcoAsync()
+    {
+        var mode=EcoOn?Domain.Usage.TrafficMode.Normal:Domain.Usage.TrafficMode.Eco;
+        _s.Settings.Update(s=>s with {Traffic=s.Traffic with {Mode=mode}});
+        await _s.Traffic.SettingsChangedAsync();
+        Refresh();
+    }
+
     public bool SmartMode
     {
         get => _s.Settings.Current.Connection.SmartMode;
@@ -310,6 +388,10 @@ public sealed partial class HomeViewModel : ObservableObject
             return;
         }
 
+        await ConnectAsync(new ConnectRequest { CountryCode=SelectedCountry, Smart=SelectedCountry is null?null:true, PreferRelay=SelectedCountry is not null });
+    }
+    private async Task ConnectAsync(ConnectRequest request)
+    {
         if (Platform.CurrentActivity is not { } activity || !await VpnPermission.RequestAsync(activity))
         {
             LastError = L.Get("Err_VpnPermission");
@@ -322,7 +404,7 @@ public sealed partial class HomeViewModel : ObservableObject
         }
 
         await _s.InitializeAsync();
-        await _s.Orchestrator.ConnectAsync(new ConnectRequest(), _s.Lifetime);
+        await _s.Orchestrator.ConnectAsync(request, _s.Lifetime);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -411,11 +493,12 @@ public sealed partial class HomeViewModel : ObservableObject
     private void Apply(ConnectionStatus st)
     {
         var wasConnected = State == ConnectionState.Connected;
+        if(st.State==ConnectionState.Connected)_since=st.ConnectedSinceUtc;
+        _last=st;
         State = st.State;
         LastError = st.State is ConnectionState.Connected or ConnectionState.Preparing or ConnectionState.Testing or ConnectionState.Connecting ? null : st.LastError;
         SelectionReason = st.SelectionReason;
         JackiSmart = st.JackiSmartConnectActive;
-        _last = st;
         _ = RefreshNexProfileAsync(st.State == ConnectionState.Connected ? st.ProfileId : _s.Settings.Current.Connection.SmartMode ? null : _s.Settings.Current.Connection.SelectedProfileId);
         (StatusTitle, StatusDetail) = st.State switch
         {
@@ -458,7 +541,7 @@ public sealed partial class HomeViewModel : ObservableObject
                 _ => Color.FromArgb("#EF4444"),
             };
             _since = st.ConnectedSinceUtc;
-            _clock.Start();
+            UpdateClock();
             if (!wasConnected)
             {
                 _smoothDown = _smoothUp = 0;

@@ -20,7 +20,7 @@ public static class ButtonIcons
     public static void SetEnabled(DependencyObject target, bool value) => target.SetValue(EnabledProperty, value);
     private static readonly IReadOnlyDictionary<string, string> Glyphs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        ["previous"] = "\uE76B", ["next"] = "\uE76C", ["add"] = "\uE710", ["import"] = "\uE8B5",
+        ["previous"] = "\uE76B", ["next"] = "\uE76C", ["add"] = "\uE710", ["import"] = "\uE8B5", ["test"] = "\uE9D9",
         ["export"] = "\uE8B6", ["refresh"] = "\uE72C", ["edit"] = "\uE70F", ["delete"] = "\uE74D",
         ["close"] = "\uE711", ["copy"] = "\uE8C8", ["save"] = "\uE74E", ["music"] = "\uE8D6",
         ["profile"] = "\uE77B", ["logout"] = "\uE8AC",
@@ -57,7 +57,7 @@ public static class ButtonIcons
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         FrameworkElement symbol = icon == "telegram"
             ? new Image { Source = TelegramImage, Width = 18, Height = 18 }
-            : new TextBlock { Text = Glyphs.GetValueOrDefault(icon, "\uE946"), FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 };
+            : new TextBlock { Text = Glyphs.GetValueOrDefault(icon, "\uE946"), FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14, FontWeight = FontWeights.Bold };
         symbol.Margin = new Thickness(0, 0, 8, 0);
         symbol.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(symbol);

@@ -138,10 +138,13 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
 
     public bool IsEmpty => Items.Count == 0;
 
-    public async Task LoadAsync()
+    private bool _loaded;
+    public async Task LoadAsync(bool force=false)
     {
+        if(_loaded && !force) { return; }
         await _s.InitializeAsync();
         var subs = await _s.Subscriptions.GetAllAsync(_s.Lifetime);
+        _loaded=true;
         Items.Clear();
         foreach (var sub in subs)
         {
@@ -303,7 +306,7 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
 
                 break;
             case "sync":
-                await Shell.Current.GoToAsync("ecosystem");
+                await JackiVpn.Mobile.Services.PageNavigation.OpenAsync("ecosystem");
                 break;
             case "idon" or "idoff":
                 await _s.SubscriptionService.SetSendDeviceIdAsync(item.Id, choice == "idon", _s.Lifetime);
@@ -311,7 +314,7 @@ public sealed partial class SubscriptionsViewModel : ObservableObject
                 Message = L.Get(choice == "idon" ? "Sub_DeviceIdOnMsg" : "Sub_DeviceIdOffMsg");
                 break;
             case "rename":
-                var name = await Shell.Current.DisplayPromptAsync(L.Get("Act_Rename"), L.Get("Sub_NamePrompt"), L.Get("Ok"), L.Get("Cancel"), initialValue: item.Name);
+                var name = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Act_Rename"), L.Get("Sub_NamePrompt"), L.Get("Ok"), L.Get("Cancel"), initialValue: item.Name);
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     await _s.SubscriptionService.RenameAsync(item.Id, name, _s.Lifetime);

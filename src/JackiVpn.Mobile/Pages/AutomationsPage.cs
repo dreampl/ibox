@@ -25,9 +25,11 @@ public sealed class AutomationsPage : ContentPage
             var toggle = new Switch { IsToggled = _s.Settings.Current.Automations.IsEnabled(id), VerticalOptions = LayoutOptions.Center };
             toggle.Toggled += (_, e) => _s.Settings.Update(x => x with { Automations = x.Automations.With(id, e.Value) });
             var row = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], Margin = new Thickness(0, 14, 0, 0) };
+            var section=new VerticalStackLayout {Spacing=10};
+            list.Children.Add(new Border {Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["Card"],Content=section});
             row.Add(new VerticalStackLayout { Children = { new Label { Text = AutomationTexts.Title(id, fa), FontAttributes = FontAttributes.Bold, FontSize = 15 }, Hint(AutomationTexts.Hint(id, fa)) } }, 0);
             row.Add(toggle, 1);
-            list.Children.Add(row);
+            section.Children.Add(row);
 
             if (id == TrustedNetworksAutomation.AutomationId)
             {
@@ -36,14 +38,14 @@ public sealed class AutomationsPage : ContentPage
                 {
                     Automations = x.Automations with { TrustedNetworks = (names.Text ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).ToList() },
                 });
-                list.Children.Add(names);
-                list.Children.Add(Hint(L.Get("Auto_TrustedNote")));
+                section.Children.Add(names);
+                section.Children.Add(Hint(L.Get("Auto_TrustedNote")));
             }
             else if (id == NightlyRefreshAutomation.AutomationId)
             {
                 var remove = new CheckBox { IsChecked = _s.Settings.Current.Automations.RemoveDeadAfterDays > 0 };
                 remove.CheckedChanged += (_, e) => _s.Settings.Update(x => x with { Automations = x.Automations with { RemoveDeadAfterDays = e.Value ? 3 : 0 } });
-                list.Children.Add(new HorizontalStackLayout { Children = { remove, new Label { Text = L.Get("Auto_RemoveDead"), VerticalOptions = LayoutOptions.Center, FontSize = 13 } } });
+                section.Children.Add(new HorizontalStackLayout { Children = { remove, new Label { Text = L.Get("Auto_RemoveDead"), VerticalOptions = LayoutOptions.Center, FontSize = 13 } } });
             }
         }
 

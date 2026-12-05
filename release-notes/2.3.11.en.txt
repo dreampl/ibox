@@ -1,0 +1,7 @@
+👋 Welcome screen and three-column Android setup choices
+🌌 Full-page bottom glow with gentle pulses and reactive colors
+✨ Morphing icons and soft transitions; standard and Enhanced APKs
+🎛️ Separate appearance, language and effects groups with visible selections
+☀️ Theme-aware drawers in light mode
+✋ Hold server cards for actions; smaller names and flags
+Android packages only in this pass. Public release awaits approval.

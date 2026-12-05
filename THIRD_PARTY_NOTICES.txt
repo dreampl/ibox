@@ -40,7 +40,7 @@ SQLitePCLRaw — Apache-2.0 (https://github.com/ericsink/SQLitePCL.raw)
 SQLite — public domain (https://sqlite.org)
 CommunityToolkit.Mvvm 8.4.2 — MIT (https://github.com/CommunityToolkit/dotnet)
 YamlDotNet 18.1.0 — MIT (https://github.com/aaubry/YamlDotNet)
-Open Sans font (Android app) — SIL Open Font License 1.1 (https://fonts.google.com/specimen/Open+Sans)
+Open Sans font (Android and Linux apps) — SIL Open Font License 1.1 (https://fonts.google.com/specimen/Open+Sans)
 Avalonia UI — MIT (https://github.com/AvaloniaUI/Avalonia) — Linux app
 ZXing.Net 0.16.11 — Apache-2.0 (https://github.com/micjahn/ZXing.Net) — QR code scanning in the Android app
 

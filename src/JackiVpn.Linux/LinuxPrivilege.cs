@@ -142,7 +142,7 @@ public static class LinuxPrivilege
         return (p.ExitCode, text.Trim());
     }
 
-    private static bool RootOwned(string path)
+    internal static bool RootOwned(string path)
     {
         try
         {

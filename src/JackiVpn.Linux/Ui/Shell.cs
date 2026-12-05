@@ -115,6 +115,11 @@ public sealed class Shell : Window, INotificationSink
     private readonly ContentControl _profileAvatar = new();
     private bool _accountWatch;
     private readonly ContentControl _host = new();
+    private TextBlock _railStatus = new(), _railDetail = new();
+    private Border? _railSurface;
+    private Grid? _fullLayout;
+    private (double Width, double Height)? _fullSize;
+
     private readonly StackPanel _toasts = new() { Spacing = 8, Width = 350, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 22, 22) };
     private readonly List<(string Title, string Message, bool Warning, DateTime At)> _notices = [];
     private Page[] _pages;
@@ -134,11 +139,15 @@ public sealed class Shell : Window, INotificationSink
     private readonly Domain.Bar.PhoneInbox _phoneInbox = new();
     private readonly Grid _drawer = new() { IsVisible = false };
     private Action? _drawerClosed;
+    private string _drawerTitle="";
+    private double _drawerWidth=560;
+    private bool _drawerEdgeToEdge;
     private ContentControl? _drawerBody;
 
-    public Shell()
+    public Shell(bool preview = false)
     {
         Title = "IBOX";
+        FontFamily=new FontFamily("avares://jackivpn/Assets/Fonts#Open Sans"); FontSize=13; UseLayoutRounding=true;
         Width = 1320;
         Height = 880;
         MinWidth = 1024;
@@ -147,6 +156,7 @@ public sealed class Shell : Window, INotificationSink
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Services = new LinuxServices(this, () => true);
         Lifetime = new CancellationTokenSource();
+        if(!preview) {_ = LoginActivation.ListenAsync(()=>Dispatcher.UIThread.Post(()=> {Show();WindowState=WindowState.Normal;Activate();}),Lifetime.Token);}
         _ = Services.Privacy.StartAsync(Lifetime.Token);
 
         _pages = CreatePages();
@@ -191,6 +201,7 @@ public sealed class Shell : Window, INotificationSink
         });
         Opened += async (_, _) =>
         {
+            if (preview) { IsReady = true; BuildChrome(); Navigate(_current ?? _pages[0]); return; }
             // Whole-system mode: the one password of the session is asked now, when the app opens, not on connect.
             _ = Services.PrepareTunAsync(Lifetime.Token);
             await StartAsync();
@@ -266,9 +277,9 @@ public sealed class Shell : Window, INotificationSink
         return
         [
             new WorkspacePage(this, "Home", Dashboard.Glyph, Dashboard, new UsagePage(this)),
-            new WorkspacePage(this, "Servers", Servers.Glyph, Servers, Subscriptions),
-            new WorkspacePage(this, "Routing", Icons.Routing, new RoutingPage(this), new DnsPage(this), new NetworkPage(this), new UsagePage(this, true)),
-            new WorkspacePage(this, "Settings", Icons.Settings, new SettingsPage(this), new AdvancedPage(this), new AutomationsPage(this), new LogsPage(this), new AboutPage(this)),
+            Servers,
+            new WorkspacePage(this, "Routing", Icons.Routing, new RoutingPage(this), new DnsPage(this), new NetworkPage(this), new WorkplacePage(this)),
+            new WorkspacePage(this, "Settings", Icons.Settings, new SettingsPage(this), new AdvancedPage(this), new LogsPage(this), new SyncPage(this), new AboutPage(this)),
         ];
     }
 
@@ -278,8 +289,9 @@ public sealed class Shell : Window, INotificationSink
 
     private void BuildChrome()
     {
+        if(_fullSize is not null) { ToggleMiniView(); }
         (_profileAvatar.Parent as Panel)?.Children.Remove(_profileAvatar);
-        _profileAvatar.Content = ProfilesUi.Avatar(Services.Accounts, Services.Accounts.Active, 36, Services.Ibox.PhotoPath);
+        _profileAvatar.Content = ProfilesUi.Avatar(Services.Accounts, Services.Accounts.Active, 34, Services.Ibox.PhotoPath);
         if (IsReady && _showingSplash)
         {
             _showingSplash = false;
@@ -317,69 +329,42 @@ public sealed class Shell : Window, INotificationSink
         {
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Padding = new Thickness(6),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10,12), Margin = new Thickness(0,14,0,0),
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                Children = { _profileAvatar, Icon(Icons.Chevron, 10, Muted, 2) },
+                Spacing = 0,
+                Children = { _profileAvatar, new StackPanel { Margin=new Thickness(10,0,0,0), VerticalAlignment=VerticalAlignment.Center, Children={ new TextBlock { Text=Services.Accounts.Active?.Name??"Profile",FontWeight=FontWeight.SemiBold,MaxWidth=92,TextTrimming=TextTrimming.CharacterEllipsis }, new TextBlock { Text="Profile",FontSize=11,Foreground=B(Text2),Margin=new Thickness(0,3,0,0) } } } },
             },
         };
         ToolTip.SetTip(profile, Services.Accounts.Active is { } who ? "Profile: " + who.Name : "Profile");
+        Avalonia.Automation.AutomationProperties.SetName(profile,"Profile");
         profile.Click += (_, _) => ProfilesUi.ShowPicker(this, profile);
-        // The IBOX account: one click to the subscription and to music.
-        Button AccountButton(string icon, string tip, int tab)
-        {
-            var b = new Button
-            {
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Padding = new Thickness(8),
-                Content = Icon(icon, 20, Text2),
-            };
-            ToolTip.SetTip(b, tip);
-            Avalonia.Automation.AutomationProperties.SetName(b, tip);
-            b.Click += (_, _) => AccountWindow.Open(this, Services.Ibox, tab);
-            return b;
-        }
-
-        var account = new StackPanel
-        {
-            IsVisible = Services.Ibox.SignedIn,
-            Spacing = 4,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 8, 0, 4),
-            Children =
-            {
-                AccountButton(Icons.User, "My subscription", AccountWindow.SubscriptionTab),
-                AccountButton(Icons.Music, "Music", AccountWindow.MusicTab),
-            },
-        };
-        _accountRail = account;
+        var account = new StackPanel { Orientation=Orientation.Horizontal, IsVisible=Services.Ibox.SignedIn, Spacing=12, Margin=new Thickness(12,0,0,0) };
+        account.Children.Add(RoundButton(Icons.Subscriptions, () => AccountWindow.Open(this,Services.Ibox,AccountWindow.SubscriptionTab), "My subscription"));
+        account.Children.Add(RoundButton(Icons.Apps, () => AccountManagementPage.Open(this), "Devices & Nex Family"));
+        account.Children.Add(RoundButton(Icons.Music, () => AccountWindow.Open(this,Services.Ibox,AccountWindow.MusicTab), "Music"));
+        _accountRail=account;
         if (!_accountWatch)
         {
-            // Only signed in with Telegram: music and the subscription manager.
-            _accountWatch = true;
-            Services.Ibox.SignInChanged += (_, _) => Dispatcher.UIThread.Post(() => _accountRail.IsVisible = Services.Ibox.SignedIn);
-            Services.Ibox.AvatarChanged += (_, _) => Dispatcher.UIThread.Post(() => _profileAvatar.Content = ProfilesUi.Avatar(Services.Accounts, Services.Accounts.Active, 36, Services.Ibox.PhotoPath));
+            _accountWatch=true;
+            Services.Ibox.SignInChanged += (_,_) => Dispatcher.UIThread.Post(() => _accountRail.IsVisible=Services.Ibox.SignedIn);
+            Services.Ibox.AvatarChanged += (_,_) => Dispatcher.UIThread.Post(() => _profileAvatar.Content=ProfilesUi.Avatar(Services.Accounts,Services.Accounts.Active,34,Services.Ibox.PhotoPath));
         }
 
         var railDock = new DockPanel();
         DockPanel.SetDock(profile, Dock.Bottom);
         railDock.Children.Add(profile);
-        DockPanel.SetDock(account, Dock.Bottom);
-        railDock.Children.Add(account);
+        _railStatus=T("VPN Off",12,FontWeight.SemiBold); _railDetail=T("Not connected",11,color:Text2);
+        var railState = new Border { Background=CardFill,CornerRadius=new CornerRadius(12),Padding=new Thickness(12,14),Margin=new Thickness(0,12,0,0),Child=new StackPanel { Spacing=5,Children={_railStatus,_railDetail} } };
+        DockPanel.SetDock(railState,Dock.Bottom); railDock.Children.Add(railState);
         railDock.Children.Add(new Grid { Children = { navList } });
-        var rail = new Border { Child = railDock, Padding = new Thickness(12, 8, 12, 16), Background = B(Look.P.Sidebar), CornerRadius = new CornerRadius(22) };
-        var logo = Wordmark(24);
-        logo.HorizontalAlignment = HorizontalAlignment.Center;
-        logo.Margin = new Thickness(0, 28, 0, 22);
-        var left = new DockPanel { Width = 188, Margin = new Thickness(14, 14, 0, 14), Background = B(Look.P.Sidebar) };
-        DockPanel.SetDock(logo, Dock.Top);
-        left.Children.Add(logo);
-        left.Children.Add(rail);
+        var rail = new Border { Child=railDock,Padding=new Thickness(12,8,12,12),Background=Brushes.Transparent };
+        var logo=Wordmark(24); logo.Width=96; logo.HorizontalAlignment=HorizontalAlignment.Center; logo.Margin=new Thickness(0,26,0,24);
+        var railLayout=new DockPanel(); DockPanel.SetDock(logo,Dock.Top); railLayout.Children.Add(logo); railLayout.Children.Add(rail);
+        var left = new Border { Name="NavigationRail",Width=188,Margin=new Thickness(14,14,0,14),Background=B(Look.P.Sidebar),CornerRadius=new CornerRadius(24),ClipToBounds=true,Child=railLayout };
+        _railSurface=left;
 
         // Top bar
         _dot = new Ellipse { Width = 9, Height = 9, Fill = B(Muted), VerticalAlignment = VerticalAlignment.Center };
@@ -397,7 +382,8 @@ public sealed class Shell : Window, INotificationSink
             var next = Look.P.IsLight ? Domain.Settings.AppTheme.Dark : Domain.Settings.AppTheme.Light;
             Services.Settings.Update(x => x with { Ui = x.Ui with { Theme = next } });
         }, "Light / dark");
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { pill, bellHost, theme } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { pill, bellHost, theme, account } };
+        var mini=RoundButton("M4 14V4h10 M10 20h10V10 M4 4l7 7 M20 20l-7-7", ToggleMiniView, "Mini view"); mini.Margin=new Thickness(12,0,0,0); right.Children.Add(mini);
         _title = new TextBlock { FontSize = 30, FontWeight = FontWeight.SemiBold, Foreground = B(Text), Text = _current?.Title ?? "Dashboard" };
         _taglineDot = new Ellipse { Width = 9, Height = 9, Fill = B(Muted), Margin = new Thickness(1, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         _tagline = new TextBlock { FontSize = 14, Foreground = B(Text2), Text = "Not protected" };
@@ -406,16 +392,17 @@ public sealed class Shell : Window, INotificationSink
             Margin = new Thickness(12, 0, 0, 0),
             Children = { _title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Margin = new Thickness(0, 4, 0, 0), Children = { _taglineDot, _tagline } } },
         };
-        _releaseChip = Ghost("Explore release", () => ShowDrawer("IBOX releases", new UpdateReviewView(this)));
+        _releaseChip = Ghost("View update", () => ShowDrawer("IBOX releases", new UpdateReviewView(this), width:820));
         _releaseChip.IsVisible = Services.Updates?.ShouldOffer == true;
-        _releaseChip.Margin = new Thickness(0,0,12,0); right.Children.Insert(0,_releaseChip);
-        var top = new DockPanel { Margin = new Thickness(20, 24, 30, 10) };
+        _releaseChip.Margin = new Thickness(20,0,30,10); _releaseChip.HorizontalAlignment=HorizontalAlignment.Center;
+        var top = new DockPanel { Margin = new Thickness(20, 24, 30, 6) };
         DockPanel.SetDock(right, Dock.Right);
         top.Children.Add(right);
         top.Children.Add(titles);
         var main = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         main.Children.Add(top);
+        DockPanel.SetDock(_releaseChip,Dock.Top);main.Children.Add(_releaseChip);
         main.Children.Add(_host);
 
         var glow = new Rectangle
@@ -438,11 +425,34 @@ public sealed class Shell : Window, INotificationSink
         Grid.SetColumnSpan(_drawer, 2);
         root.Children.Add(_drawer);
         Content = root;
+        _fullLayout=root;
         ShowStatus(Services.Orchestrator.Status);
+    }
+
+    public void Restart()
+    {
+        var executable=System.IO.Path.Combine(AppContext.BaseDirectory,"jackivpn");
+        if(!File.Exists(executable)) { Toast("Restart","Close and reopen IBOX to use the installed update.",warning:true);return; }
+        Closed+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(executable) { UseShellExecute=false,ArgumentList={"gui"} });
+        Close();
+    }
+
+    private void ToggleMiniView()
+    {
+        if (_fullSize is { } size)
+        {
+            Width=size.Width; Height=size.Height; MinWidth=1024; MinHeight=700; _fullSize=null; Content=_fullLayout; return;
+        }
+        _fullSize=(Width,Height); MinWidth=360; MinHeight=260; Width=400; Height=340;
+        var open=Ghost("Open IBOX",ToggleMiniView);
+        var power=Primary("Connect / disconnect",()=>_=Dashboard.ToggleAsync());
+        var servers=Ghost("Choose server",()=>{ ToggleMiniView(); Navigate(Servers); });
+        Content=new Border { Background=B(Ui.Window),Padding=new Thickness(24),Child=new StackPanel { Spacing=20,Children={Wordmark(24),T("IBOX",24,FontWeight.SemiBold),power,servers,open} } };
     }
 
     public void Navigate(Page page)
     {
+        if(ReferenceEquals(page,Subscriptions)) { ShowSubscriptions();return; }
         if (!_pages.Contains(page) && _pages.OfType<WorkspacePage>().FirstOrDefault(w => w.Contains(page)) is { } workspace)
         {
             Navigate(workspace);
@@ -471,15 +481,16 @@ public sealed class Shell : Window, INotificationSink
         _host.Content = new ScrollViewer { Content = new Border { Padding = new Thickness(28), MaxWidth = 780, Child = content } };
     }
 
-    public void ShowDrawer(string title, Control content, Action? closed = null)
+    public void ShowDrawer(string title, Control content, Action? closed = null, double width = 560, bool edgeToEdge = false)
     {
         CloseDrawer();
-        _drawerClosed = closed;
+        _drawerClosed = closed; _drawerTitle=title;_drawerWidth=width;_drawerEdgeToEdge=edgeToEdge;
         var backdrop = new Button { Background = new SolidColorBrush(Color.FromArgb(100, 0, 0, 0)), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         backdrop.Click += (_, _) => CloseDrawer();
         var panel = new DockPanel();
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
         var close = Ghost("Close", CloseDrawer);
+        Avalonia.Automation.AutomationProperties.SetName(close,"Close side panel");
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
         header.Children.Add(T(title, 22, FontWeight.SemiBold));
@@ -488,9 +499,20 @@ public sealed class Shell : Window, INotificationSink
         _drawerBody = new ContentControl { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         panel.Children.Add(_drawerBody);
         _drawer.Children.Add(backdrop);
-        _drawer.Children.Add(new Border { Width = 560, MaxWidth = Width - 120, HorizontalAlignment = HorizontalAlignment.Right, Background = B(CardBg), Padding = new Thickness(24), Child = panel });
-        _drawer.IsVisible = true;
+        _drawer.Children.Add(new Border { Name="DrawerSurface",Width = width, MaxWidth = Math.Max(280, Bounds.Width - 202), HorizontalAlignment = HorizontalAlignment.Right, Background = B(CardBg), CornerRadius=new CornerRadius(24,0,0,24),ClipToBounds=true, Padding = edgeToEdge ? new Thickness(0) : new Thickness(20), Child = panel });
+        Avalonia.Input.KeyboardNavigation.SetTabNavigation(_drawer, Avalonia.Input.KeyboardNavigationMode.Cycle);
+        _drawer.ZIndex=300; _drawer.IsVisible = true;
         close.Focus();
+    }
+
+    public void ShowSubscriptions()
+    {
+        Subscriptions.Show(); ShowDrawer("Subscriptions",Subscriptions,()=>Subscriptions.Reset(),width:820);
+    }
+    public void ShowDialog(string title,Control content,Action? closed=null)
+    {
+        var previous=_drawerBody?.Content as Control;var previousTitle=_drawerTitle;var previousWidth=_drawerWidth;var previousEdge=_drawerEdgeToEdge;var previousClosed=_drawerClosed;_drawerClosed=null;
+        ShowDrawer(title,content,()=>{ closed?.Invoke();if(previous is not null) { ShowDrawer(previousTitle,previous,previousClosed,width:previousWidth,edgeToEdge:previousEdge); } });
     }
 
     public void CloseDrawer()
@@ -540,12 +562,13 @@ public sealed class Shell : Window, INotificationSink
 
     private void StyleNav(Border item, bool selected)
     {
-        item.Background = selected ? AccentGradientVertical() : Brushes.Transparent;
+        item.Background = selected ? B(Accent,0.18) : Brushes.Transparent;
         item.BorderBrush = Brushes.Transparent;
         item.BoxShadow = default;
+        if(item.Child is StackPanel labels) { foreach(var label in labels.Children.OfType<TextBlock>()) { label.Foreground=B(selected?Text:Text2); } }
         if (item.Child is StackPanel content && content.Children[0] is Viewbox icon && icon.Child is Canvas c && c.Children[0] is Avalonia.Controls.Shapes.Path path)
         {
-            path.Stroke = selected ? Brushes.White : B(Text2);
+            path.Stroke = selected ? B(Text) : B(Text2);
         }
     }
 
@@ -625,54 +648,19 @@ public sealed class Shell : Window, INotificationSink
         root.Children.Remove(view); _setup = null;
     }
     /// <summary>A small modal text prompt (rename, …). Null when cancelled.</summary>
-    public async Task<string?> PromptAsync(string title, string label, string? value)
+    public Task<string?> PromptAsync(string title,string label,string? value)
     {
-        var box = new TextBox { Text = value ?? string.Empty, Width = 360 };
-        var dialog = new Window { Title = title, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false, Background = B(CardBg), WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        string? result = null;
-        var ok = Primary("OK", () => { result = box.Text; dialog.Close(); });
-        var cancel = Ghost("Cancel", () => dialog.Close());
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(20),
-            Spacing = 12,
-            Children = { T(label), box, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, ok } } },
-        };
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                result = box.Text;
-                dialog.Close();
-            }
-        };
-        await dialog.ShowDialog(this);
-        return result;
+        var result=new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);var text=new TextBox { Text=value??"" };
+        void Accept() { result.TrySetResult(text.Text);CloseDrawer(); }
+        var actions=new StackPanel { Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Right,Children={Ghost("Cancel",CloseDrawer),Primary("OK",Accept)} };
+        ShowDialog(title,new StackPanel { Spacing=16,Children={T(label),text,actions} },()=>result.TrySetResult(null));
+        text.KeyDown+=(_,e)=>{ if(e.Key==Key.Enter) { Accept();e.Handled=true; } };text.Focus();return result.Task;
     }
-
-    public async Task<bool> ConfirmAsync(string title, string message, string yes)
+    public Task<bool> ConfirmAsync(string title,string message,string yes)
     {
-        var dialog = new Window { Title = title, SizeToContent = SizeToContent.WidthAndHeight, CanResize = false, Background = B(CardBg), WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var result = false;
-        dialog.Content = new StackPanel
-        {
-            Margin = new Thickness(20),
-            Spacing = 14,
-            MaxWidth = 420,
-            Children =
-            {
-                T(message),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { Ghost("Cancel", () => dialog.Close()), Primary(yes, () => { result = true; dialog.Close(); }) },
-                },
-            },
-        };
-        await dialog.ShowDialog(this);
-        return result;
+        var result=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions=new StackPanel { Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Right,Children={Ghost("Cancel",CloseDrawer),Primary(yes,()=>{result.TrySetResult(true);CloseDrawer();})} };
+        ShowDialog(title,new StackPanel { Spacing=16,Children={T(message),actions} },()=>result.TrySetResult(false));return result.Task;
     }
 
     private Border NavItem(Page page)
@@ -681,7 +669,7 @@ public sealed class Shell : Window, INotificationSink
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Height = 58,
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(13),
             BorderThickness = new Thickness(1),
             BorderBrush = Brushes.Transparent,
             Background = Brushes.Transparent,
@@ -690,7 +678,7 @@ public sealed class Shell : Window, INotificationSink
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center,
-                Children = { Icon(page.Glyph, 21, Text2, 1.8), T(page.Title, 14, FontWeight.SemiBold) },
+                Children = { Icon(page.Glyph, 19, Text2, 1.8), T(page.Title, 14, FontWeight.SemiBold) },
             },
         };
         ToolTip.SetTip(item, page.Title);
@@ -779,6 +767,9 @@ public sealed class Shell : Window, INotificationSink
 
     private void ShowStatus(ConnectionStatus st)
     {
+        _railStatus.Text = st.State == ConnectionState.Connected ? "VPN Connected" : st.State == ConnectionState.Faulted ? "VPN Error" : "VPN Off";
+        _railDetail.Text = st.ProfileName ?? (st.State == ConnectionState.Connected ? "Connected" : "Not connected");
+
         var color = st.State switch
         {
             ConnectionState.Connected => Success,
@@ -804,7 +795,7 @@ public sealed class Shell : Window, INotificationSink
             await Services.InitializeAsync(Lifetime.Token);
             Services.Updates.Changed += (_,_) => Dispatcher.UIThread.Post(() =>
             {
-                if (Services.Updates.ShouldOffer && Services.Updates.Available is { } release) { _releaseChip.Content = "↑  IBOX " + release.VersionText + " · Explore release"; _releaseChip.IsVisible = true; }
+                if (Services.Updates.ShouldOffer && Services.Updates.Available is { } release) { _releaseChip.Content = "↑  IBOX " + release.VersionText + " · View update"; _releaseChip.IsVisible = true; }
                 else { _releaseChip.IsVisible = false; }
             });
             _ = Services.Updates.RunAsync(Lifetime.Token);
@@ -832,11 +823,9 @@ public sealed class Shell : Window, INotificationSink
             });
             Services.Ibox.LoginStateChanged += (_, state) => Dispatcher.UIThread.Post(() => _notch?.ShowLoginState(state));
             SyncNotch(Services.Settings.Current.Ui.Notch);
-            var tour = Application.Onboarding.Tour.ShouldShow(Services.Settings.Current.Ui.TourSeen, (await Services.ServersAsync(Lifetime.Token)).Count);
-            if (tour || Services.Ibox.ShouldOfferSignIn)
+            if (new SetupProgress(Services.DataDir).NeedsSetup)
             {
-                // A fresh install: the short tour, then the optional Telegram sign-in, once the window has settled.
-                DispatcherTimer.RunOnce(() => _ = FirstRunAsync(tour), TimeSpan.FromMilliseconds(700));
+                DispatcherTimer.RunOnce(() => _ = ShowTourAsync(), TimeSpan.FromMilliseconds(300));
             }
             if (Services.Settings.Current.Startup.AutoConnect)
             {

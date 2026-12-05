@@ -5,9 +5,9 @@
        xmlns:pages="clr-namespace:JackiVpn.Mobile.Pages"
        Shell.NavBarIsVisible="False"
        Shell.TabBarIsVisible="False"
-       Shell.BackgroundColor="{StaticResource Bg}"
-       Shell.ForegroundColor="{StaticResource Text}"
-       Shell.TitleColor="{StaticResource Text}">
+       Shell.BackgroundColor="{DynamicResource Bg}"
+       Shell.ForegroundColor="{DynamicResource Text}"
+       Shell.TitleColor="{DynamicResource Text}">
     <!-- One main page with its own floating navigation; sub pages (apps, sync device) are pushed routes. -->
-    <ShellContent ContentTemplate="{DataTemplate pages:MainPage}" Route="main" />
+    <ShellContent x:Name="StartupHost" ContentTemplate="{DataTemplate pages:StartupPage}" Route="main" />
 </Shell>

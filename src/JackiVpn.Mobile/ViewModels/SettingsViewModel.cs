@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(MobileServices services)
     {
         _s = services;
+        services.ClaudeGuard.Changed+=(_,_)=>Fmt.OnUi(()=>OnPropertyChanged(nameof(ClaudeProtectionStatus)));
         services.Settings.Changed += (_, _) => Fmt.OnUi(() => OnPropertyChanged(string.Empty));
         services.Orchestrator.StatusChanged += (_, _) => Fmt.OnUi(() => OnPropertyChanged(nameof(ShowApplyHint)));
         services.Updates.Changed += (_, _) => Fmt.OnUi(() =>
@@ -39,6 +40,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     private AppSettings S => _s.Settings.Current;
+
+    [RelayCommand]
+    private async Task ReplaySetupAsync() => await Shell.Current.Navigation.PushModalAsync(new Pages.OnboardingPage(_s), animated: false);
 
     public bool ShowApplyHint => !ConnectionStateRules.IsIdle(_s.Orchestrator.State);
 
@@ -94,6 +98,38 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ general
 
+    public string ClaudeProtectionValue=>_s.Settings.Current.KillSwitch.ClaudeOfflineBlock?L.Get("Guard_On"):L.Get("Guard_Off");
+    public string ClaudeProtectionStatus=>L.Guard(_s.ClaudeGuard.Status);
+    [RelayCommand]
+    private async Task ToggleClaudeProtectionAsync()
+    {
+        var enabled=!_s.Settings.Current.KillSwitch.ClaudeOfflineBlock;
+        if(enabled && (Platform.CurrentActivity is not {} activity || !await Platforms.Android.VpnPermission.RequestAsync(activity))) { return; }
+        _s.Settings.Update(s=>s with { KillSwitch=s.KillSwitch with { ClaudeOfflineBlock=enabled } });
+        if(enabled && _s.Orchestrator.State==ConnectionState.Connected) { await _s.Orchestrator.ReconnectAsync("Claude protection enabled",_s.Lifetime); }
+        await _s.ClaudeGuard.RefreshAsync(_s.Lifetime);
+    }
+
+    public string ThemeValue => S.Ui.Theme switch { Domain.Settings.AppTheme.Light=>L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.System=>L.Get("Set_ThemeSystem"),_=>L.Get("Set_ThemeDark") };
+    public string VisualProfileValue => Motion.AnimationFreeBuild?(L.IsPersian?"نسخهٔ بدون انیمیشن":"Animation-free edition"):L.Get(S.Ui.ReduceMotion ? "Visual_Reduced" : (S.Ui.MobileVisualProfile ?? Motion.DefaultProfile) == "enhanced" ? "Visual_Enhanced" : "Visual_Lightweight");
+    [RelayCommand]
+    private async Task ChooseVisualProfileAsync()
+    {
+        if(Motion.AnimationFreeBuild) {await Shell.Current.DisplayAlertAsync(L.Get("Visual_Title"),L.IsPersian?"این خروجی بدون انیمیشن است؛ برای جلوه‌های متحرک نسخهٔ Enhanced را نصب کن.":"This edition has no animations. Install Enhanced for animated effects.",L.Get("Ok"));return;}
+        var current = S.Ui.ReduceMotion ? "reduced" : S.Ui.MobileVisualProfile ?? Motion.DefaultProfile;
+        var profile = await Sheets.PickAsync(L.Get("Visual_Title"),
+            [new(L.Get("Visual_Lightweight"),"lightweight",L.Get("Visual_LightHint"),"eco"),new(L.Get("Visual_Enhanced"),"enhanced",L.Get("Visual_RichHint"),"sparkle"),new(L.Get("Visual_Reduced"),"reduced",null,"sun")],current);
+        _s.Settings.Update(s => s with { Ui = s.Ui with { MobileVisualProfile = profile == "enhanced" ? "enhanced" : "lightweight", ReduceMotion = profile == "reduced" } });
+        Motion.Configure(S.Ui);
+    }
+    [RelayCommand]
+    private async Task ChooseThemeAsync()
+    {
+        var selected=await Sheets.PickAsync(L.Get("Set_Theme"),[new(L.Get("Set_ThemeLight"),Domain.Settings.AppTheme.Light),new(L.Get("Set_ThemeDark"),Domain.Settings.AppTheme.Dark),new(L.Get("Set_ThemeSystem"),Domain.Settings.AppTheme.System)],S.Ui.Theme);
+        _s.Settings.Update(x=>x with { Ui=x.Ui with { Theme=selected } });
+        OnPropertyChanged(nameof(ThemeValue));
+    }
+
     public string LanguageValue => S.Ui.Language switch
     {
         "fa" => "فارسی",
@@ -144,7 +180,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _s.Settings.Update(x => x with { SplitTunnel = x.SplitTunnel with { Mode = v } });
         if (v != SplitTunnelMode.AllApps)
         {
-            await Shell.Current.GoToAsync("apps");
+            await JackiVpn.Mobile.Services.PageNavigation.OpenAsync("apps");
         }
     }
 
@@ -153,7 +189,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string SelectedAppsText => L.N(L.F("Set_AppsSelected", S.SplitTunnel.Packages.Count));
 
     [RelayCommand]
-    private static Task ChooseAppsAsync() => Shell.Current.GoToAsync("apps");
+    private static Task ChooseAppsAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("apps");
 
     public bool SmartMode
     {
@@ -226,10 +262,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string AutomationsValue => S.Automations.Enabled.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
     [RelayCommand]
-    private static Task OpenRulesAsync() => Shell.Current.GoToAsync("rules");
+    private static Task OpenRulesAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("rules");
 
     [RelayCommand]
-    private static Task OpenAutomationsAsync() => Shell.Current.GoToAsync("automations");
+    private static Task OpenAutomationsAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("automations");
 
     [RelayCommand]
     private async Task ChooseRoutingAsync()
@@ -371,10 +407,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static Task SyncDeviceAsync() => Shell.Current.GoToAsync("ecosystem");
+    private static Task SyncDeviceAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("ecosystem");
 
     [RelayCommand]
-    private static Task OpenUsageAsync() => Shell.Current.GoToAsync("usage");
+    private static Task OpenUsageAsync() => JackiVpn.Mobile.Services.PageNavigation.OpenAsync("usage");
 
     [RelayCommand]
     private static void OpenVpnSettings()
@@ -466,7 +502,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportAccountAsync()
     {
-        var password = await Shell.Current.DisplayPromptAsync(L.Get("Set_Export"), L.Get("Acc_Password"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
+        var password = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Set_Export"), L.Get("Acc_Password"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
         if (password is null)
         {
             return;
@@ -500,7 +536,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             bytes = ms.ToArray();
         }
 
-        var password = await Shell.Current.DisplayPromptAsync(L.Get("Set_Import"), L.Get("Acc_PasswordOpen"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
+        var password = await JackiVpn.Mobile.Controls.Sheets.PromptAsync(L.Get("Set_Import"), L.Get("Acc_PasswordOpen"), L.Get("Ok"), L.Get("Cancel"), maxLength: 128);
         if (string.IsNullOrEmpty(password))
         {
             return;

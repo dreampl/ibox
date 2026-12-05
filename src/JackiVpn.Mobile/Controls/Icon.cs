@@ -3,17 +3,21 @@ using Microsoft.Maui.Controls.Shapes;
 namespace JackiVpn.Mobile.Controls;
 
 /// <summary>
-/// Line icons on a 24×24 grid (round caps and joins, Lucide-style geometry drawn for this app). One control so
-/// every icon shares stroke weight and can animate its colour and fill.
+/// Draws every glyph on the same 24-unit canvas before scaling to its slot.
 /// </summary>
-public sealed class Icon : ContentView
+public sealed class Icon : GraphicsView, IDrawable
 {
     private static readonly Dictionary<string, string> Paths = new(StringComparer.Ordinal)
     {
+        ["info"] = "M12 8h.01 M12 11v6 M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0",
+        ["user"] = "M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8z M4 21v-1a8 8 0 0 1 16 0v1",
+        ["music"] = "M9 17V5l11-2v12 M9 8l11-2 M6 21a3 3 0 1 0 0-6a3 3 0 1 0 0 6z M17 19a3 3 0 1 0 0-6a3 3 0 1 0 0 6z",
+        ["sun"] = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5",
         ["home"] = "M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z",
         ["servers"] = "M4 4.5h16v6H4z M4 13.5h16v6H4z M8 7.5h.01 M8 16.5h.01",
         ["layers"] = "M12 3 3 7.5 12 12 21 7.5z M3 12 12 16.5 21 12 M3 16.5 12 21 21 16.5",
         ["sliders"] = "M4 6h9 M17 6h3 M15 4v4 M4 12h3 M11 12h9 M9 10v4 M4 18h11 M19 18h1 M17 16v4",
+        ["logout"] = "M10 4H4v16h6 M13 8l4 4-4 4 M8 12h13",
         ["power"] = "M12 2.5v9 M7.05 6.05a7.75 7.75 0 1 0 9.9 0",
         ["globe"] = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z",
         ["bolt"] = "M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z",
@@ -76,23 +80,15 @@ public sealed class Icon : ContentView
         propertyChanged: (b, _, _) => ((Icon)b).Resize());
 
     public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(Icon), Colors.White,
-        propertyChanged: (b, _, n) => ((Icon)b)._path.Stroke = new SolidColorBrush((Color)n));
+        propertyChanged: (b, _, _) => ((Icon)b).Invalidate());
 
-    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), typeof(Icon), 1.8,
-        propertyChanged: (b, _, n) => ((Icon)b)._path.StrokeThickness = (double)n);
+    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), typeof(Icon), 2.3,
+        propertyChanged: (b, _, _) => ((Icon)b).Invalidate());
 
     public static readonly BindableProperty FillProperty = BindableProperty.Create(nameof(Fill), typeof(Brush), typeof(Icon), null,
-        propertyChanged: (b, _, n) => ((Icon)b)._path.Fill = (Brush?)n!);
+        propertyChanged: (b, _, _) => ((Icon)b).Invalidate());
 
-    private readonly Microsoft.Maui.Controls.Shapes.Path _path = new()
-    {
-        Aspect = Stretch.None,
-        StrokeThickness = 1.8,
-        StrokeLineCap = PenLineCap.Round,
-        StrokeLineJoin = PenLineJoin.Round,
-        Stroke = new SolidColorBrush(Colors.White),
-        InputTransparent = true,
-    };
+    private PathF _geometry=new();
 
     public Icon()
     {
@@ -100,7 +96,7 @@ public sealed class Icon : ContentView
         VerticalOptions = LayoutOptions.Center;
         InputTransparent = true;
         FlowDirection = FlowDirection.LeftToRight; // geometry is chosen per language; never mirrored again
-        Content = _path;
+        Drawable=this;
         Resize();
     }
 
@@ -138,20 +134,24 @@ public sealed class Icon : ContentView
     {
         WidthRequest = Size;
         HeightRequest = Size;
-        _path.WidthRequest = Size;
-        _path.HeightRequest = Size;
-        var s = Size / 24;
-
-        _path.RenderTransform = new ScaleTransform(s, s);
+        Invalidate();
     }
 
     private void Apply(string name)
     {
         if ((Localization.L.IsPersian && RtlPaths.TryGetValue(name, out var data)) || Paths.TryGetValue(name, out data))
         {
-            _path.Data = (Geometry)new PathGeometryConverter().ConvertFromInvariantString(data)!;
+            var geometry=(Geometry)new PathGeometryConverter().ConvertFromInvariantString(data)!;
+            _geometry=new PathF();geometry.AppendPath(_geometry);
         }
 
         Resize();
+    }
+    public void Draw(ICanvas canvas,RectF rect)
+    {
+        var side=(float)Math.Min(Size,Math.Min(rect.Width,rect.Height));var scale=side/24;
+        canvas.SaveState();canvas.Translate((rect.Width-side)/2,(rect.Height-side)/2);canvas.Scale(scale,scale);
+        if(Fill is SolidColorBrush fill) {canvas.FillColor=fill.Color;canvas.FillPath(_geometry);}
+        canvas.StrokeColor=Color;canvas.StrokeSize=(float)StrokeThickness;canvas.StrokeLineCap=LineCap.Round;canvas.StrokeLineJoin=LineJoin.Round;canvas.DrawPath(_geometry);canvas.RestoreState();
     }
 }

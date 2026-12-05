@@ -41,6 +41,7 @@ public sealed class ToggleSwitch : ContentView
         HeightRequest = 32;
         VerticalOptions = LayoutOptions.Center;
         var trackOff = new Border { StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, BackgroundColor = Color.FromArgb("#26314B") };
+        trackOff.SetDynamicResource(BackgroundColorProperty,"Surface3");
         _trackOn = new Border { StrokeShape = new RoundRectangle { CornerRadius = 16 }, StrokeThickness = 0, BackgroundColor = OnColor, Opacity = 0 };
         _thumb = new Ellipse
         {
@@ -52,6 +53,7 @@ public sealed class ToggleSwitch : ContentView
             Margin = new Thickness(4, 0),
         };
         Content = new Grid { FlowDirection = FlowDirection.LeftToRight, Children = { trackOff, _trackOn, _thumb } };
+        SetDynamicResource(OnColorProperty,"Primary2");
         var tap = new TapGestureRecognizer();
         tap.Tapped += (_, _) =>
         {
@@ -109,7 +111,7 @@ public sealed class SegmentedControl : ContentView
     public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SegmentedControl), 0,
         BindingMode.TwoWay, propertyChanged: (b, o, n) => ((SegmentedControl)b).Move((int)o, (int)n, animate: true));
 
-    private readonly Grid _grid = new() { HeightRequest = 40, FlowDirection = FlowDirection.LeftToRight };
+    private readonly Grid _grid = new() { HeightRequest = 54, FlowDirection = FlowDirection.LeftToRight };
     private readonly Border _pill = new()
     {
         StrokeShape = new RoundRectangle { CornerRadius = 14 },
@@ -122,15 +124,15 @@ public sealed class SegmentedControl : ContentView
 
     public SegmentedControl()
     {
-        _pill.Background = (Brush)Microsoft.Maui.Controls.Application.Current!.Resources["PrimaryGradient"];
+        HeightRequest=56;MinimumHeightRequest=56;
+        _pill.SetDynamicResource(BackgroundColorProperty,"Surface");
         Content = new Border
         {
             StrokeShape = new RoundRectangle { CornerRadius = 17 },
-            Stroke = Rtl.Res("Stroke"),
-            StrokeThickness = 1,
-            BackgroundColor = Rtl.Res("Surface2"),
+            StrokeThickness = 0,
             Content = _grid,
         };
+        Content.SetDynamicResource(BackgroundProperty,"Surface2Brush");
         SizeChanged += (_, _) => Move(SelectedIndex, SelectedIndex, animate: false);
     }
 
@@ -173,8 +175,8 @@ public sealed class SegmentedControl : ContentView
                 FontFamily = "OpenSansSemibold",
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center,
-                TextColor = i == SelectedIndex ? Colors.White : Rtl.Res("Text2"),
             };
+            label.SetDynamicResource(Label.TextColorProperty,i==SelectedIndex?"Primary2":"Text2");
             var tap = new TapGestureRecognizer();
             tap.Tapped += (_, _) => SelectedIndex = index;
             label.GestureRecognizers.Add(tap);
@@ -199,7 +201,7 @@ public sealed class SegmentedControl : ContentView
         var x = column * segment;
         for (var i = 0; i < _labels.Count; i++)
         {
-            _labels[i].TextColor = i == to ? Colors.White : Rtl.Res("Text2");
+            _labels[i].SetDynamicResource(Label.TextColorProperty,i==to?"Primary2":"Text2");
         }
 
         if (!animate || Motion.Reduced)
@@ -258,25 +260,22 @@ public sealed class SettingRow : ContentView
 
     private readonly Icon _icon = new() { Size = 19 };
     private readonly Border _tile;
-    private readonly Label _title = new() { FontFamily = "OpenSansSemibold", FontSize = 15 };
-    private readonly Label _subtitle = new() { FontSize = 12, LineBreakMode = LineBreakMode.WordWrap, IsVisible = false };
-    private readonly Label _value = new() { FontSize = 13, VerticalOptions = LayoutOptions.Center, IsVisible = false };
+    private readonly Label _title = new();
+    private readonly Label _subtitle = new() { LineBreakMode = LineBreakMode.WordWrap, IsVisible = false };
+    private readonly Label _value = new() { MaximumWidthRequest=100,MaxLines=2,LineBreakMode=LineBreakMode.TailTruncation, VerticalOptions = LayoutOptions.Center, IsVisible = false };
     private readonly Icon _chevron = new() { Name = "chevron", Size = 16, IsVisible = false };
     private readonly ContentView _trailing = new() { VerticalOptions = LayoutOptions.Center };
     private readonly Grid _root;
 
     public SettingRow()
     {
-        _subtitle.TextColor = Rtl.Res("Text3");
-        _value.TextColor = Rtl.Res("Text2");
+        _title.SetDynamicResource(StyleProperty,"Value");
+        _subtitle.SetDynamicResource(StyleProperty,"Caption");
+        _value.SetDynamicResource(StyleProperty,"Caption");
         _chevron.Color = Rtl.Res("Text3");
         _tile = new Border
         {
-            WidthRequest = 36,
-            HeightRequest = 36,
-            StrokeShape = new RoundRectangle { CornerRadius = 12 },
-            StrokeThickness = 0,
-            VerticalOptions = LayoutOptions.Center,
+            Style=(Style)Microsoft.Maui.Controls.Application.Current!.Resources["IconTile"],
             Content = _icon,
         };
         ApplyTint(Tint);
@@ -284,7 +283,7 @@ public sealed class SettingRow : ContentView
         {
             ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)],
             ColumnSpacing = 12,
-            Padding = new Thickness(14, 12),
+            Padding = new Thickness(16, 14),
         };
         _root.Add(_tile, 0, 0);
         _root.Add(new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center, Children = { _title, _subtitle } }, 1, 0);
@@ -329,8 +328,9 @@ public sealed class SettingRow : ContentView
 
     private void ApplyTint(Color c)
     {
+        c=c==Rtl.Res("Danger")?c:Rtl.Res("Primary2");
         _icon.Color = c;
-        _tile.BackgroundColor = c.WithAlpha(0.16f);
+        _tile.BackgroundColor = c==Rtl.Res("Danger")?Rtl.Res("DangerSoft"):Rtl.Res("PrimarySoft");
     }
 
     private void SetTrailing(View? view)
@@ -362,32 +362,26 @@ public sealed class SettingGroup : ContentView
         propertyChanged: (b, _, n) =>
         {
             var g = (SettingGroup)b;
-            g._header.Text = ((string?)n)?.ToUpperInvariant();
+            g._header.Text = (string?)n;
             g._header.IsVisible = !string.IsNullOrEmpty((string?)n);
         });
 
-    private readonly Label _header = new() { Margin = new Thickness(6, 18, 6, 8), IsVisible = false };
+    private readonly Label _header = new() { Margin = new Thickness(16, 16, 16, 4), IsVisible = false };
     private readonly VerticalStackLayout _rows = [];
 
     public SettingGroup()
     {
-        _header.Style = (Style)Microsoft.Maui.Controls.Application.Current!.Resources["Overline"];
-        Content = new VerticalStackLayout
+        _header.SetDynamicResource(Label.StyleProperty,"Section");
+        Content = new SurfaceCard
         {
-            Children =
+            Padding=0,
+            Content=new VerticalStackLayout {Children=
             {
                 _header,
-                new Border
-                {
-                    StrokeShape = new RoundRectangle { CornerRadius = 22 },
-                    Stroke = Rtl.Res("Stroke"),
-                    StrokeThickness = 1,
-                    BackgroundColor = Rtl.Res("Surface"),
-                    Content = _rows,
-                },
-            },
+                _rows,
+            }},
         };
-        Motion.SetAppear(this, true);
+        Motion.SetAppear(this, false);
     }
 
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }

@@ -17,7 +17,7 @@ public partial class ServersView : ContentView
             i => vm.UseCommand.ExecuteAsync(i),
             i => vm.MoreCommand.ExecuteAsync(i),
             i => vm.FavoriteCommand.ExecuteAsync(i)));
-        List.GroupHeaderTemplate = new DataTemplate(() => new ServerGroupHeader());
+        List.GroupHeaderTemplate = new DataTemplate(() => new ServerGroupHeader(vm));
     }
 
     public async Task AppearAsync()
@@ -97,7 +97,7 @@ public sealed class ServerPicker : ContentView
                 },
                 i => servers.MoreCommand.ExecuteAsync(i),
                 i => servers.FavoriteCommand.ExecuteAsync(i))),
-            GroupHeaderTemplate = new DataTemplate(() => new ServerGroupHeader()),
+            GroupHeaderTemplate = new DataTemplate(() => new ServerGroupHeader(servers)),
         };
         Content = new VerticalStackLayout { Padding = new Thickness(16, 0), Children = { auto, list } };
     }

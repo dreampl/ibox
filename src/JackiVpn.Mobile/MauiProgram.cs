@@ -14,8 +14,9 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                // Keep the view aliases while using a bundled face for Persian and Latin glyphs.
+                fonts.AddFont("Vazirmatn-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("Vazirmatn-SemiBold.ttf", "OpenSansSemibold");
             })
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<BlurBackdrop, BlurBackdropHandler>());
 
@@ -33,6 +34,7 @@ public static class MauiProgram
         // Views are per window: Android recreates the activity (e.g. after Back), and a Shell or page still parented
         // to the old window cannot be reused. State lives in the singleton view models.
         builder.Services.AddTransient<MainPage>();
+        builder.Services.AddTransient<StartupPage>();
         builder.Services.AddTransient<AppShell>();
         builder.Services.AddTransient<AppsViewModel>();
         builder.Services.AddTransient<AppsPage>();

@@ -13,12 +13,14 @@ namespace JackiVpn.Mobile.Platforms.Android;
 /// <param name="SplitPackages">Sorted, comma-joined package names (a string, so equal options compare equal).</param>
 public sealed record TunnelOptions(int SocksPort, string SocksUser, string SocksPassword, int Mtu, bool BypassLan, SplitTunnelMode SplitMode, string SplitPackages)
 {
+    public bool StrictSelected { get; init; }
+    public bool Metered { get; init; }
     public static string JoinPackages(IEnumerable<string> packages) =>
         string.Join(',', packages.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
 
     /// <summary>Same interface (addresses, routes, per-app rules): only tun2socks needs restarting.</summary>
     public bool SameInterfaceAs(TunnelOptions other) =>
-        Mtu == other.Mtu && BypassLan == other.BypassLan && SplitMode == other.SplitMode && SplitPackages == other.SplitPackages;
+        Mtu == other.Mtu && BypassLan == other.BypassLan && SplitMode == other.SplitMode && SplitPackages == other.SplitPackages && StrictSelected == other.StrictSelected && Metered==other.Metered;
 
     /// <summary>Never prints the SOCKS password.</summary>
     public override string ToString() => $"TunnelOptions {{ SocksPort = {SocksPort}, Mtu = {Mtu}, BypassLan = {BypassLan}, Split = {SplitMode} }}";
@@ -45,6 +47,10 @@ public sealed class JackiVpnService : VpnService
     public const string TunDns = "172.19.0.2";
 
     private static readonly Lock StaticGate = new();
+    private static readonly SemaphoreSlim LifecycleGate=new(1,1);
+    private readonly TaskCompletionSource _destroyed=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool _stopping;
+    private bool _ownsHev;
     private static TaskCompletionSource<JackiVpnService>? _ready;
     private readonly Lock _gate = new();
     private ParcelFileDescriptor? _tun;
@@ -70,11 +76,15 @@ public sealed class JackiVpnService : VpnService
 
     public static async Task<JackiVpnService> EnsureStartedAsync(Context context, TimeSpan timeout, CancellationToken ct)
     {
+        await LifecycleGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if(Current is {_stopping:true} closing) await closing._destroyed.Task.WaitAsync(timeout,ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(context);
         TaskCompletionSource<JackiVpnService> tcs;
         lock (StaticGate)
         {
-            if (Current is { } running)
+            if (Current is { _stopping:false } running)
             {
                 return running;
             }
@@ -99,12 +109,15 @@ public sealed class JackiVpnService : VpnService
             throw new InvalidOperationException("Android did not allow starting the VPN from the background. Open IBOX to connect.", ex);
         }
         return await tcs.Task.WaitAsync(timeout, ct).ConfigureAwait(false);
+        }
+        finally {LifecycleGate.Release();}
     }
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         if (intent?.Action == ActionStop)
         {
+            lock(StaticGate) {_stopping=true;if(ReferenceEquals(Current,this))Current=null;}
             CloseTunnel();
             StopForeground(StopForegroundFlags.Remove);
             StopSelf();
@@ -156,7 +169,25 @@ public sealed class JackiVpnService : VpnService
         return StartCommandResult.Sticky;
     }
 
-    /// <summary>Creates (or reuses) the TUN and (re)starts tun2socks towards the given SOCKS port.</summary>
+    private bool _claudeCaptured;
+    public bool CapturesClaude { get { lock(_gate) { return _tun is not null && (ClaudeHolding || _claudeCaptured); } } }
+
+    public bool ClaudeHolding { get; private set; }
+    public void HoldClaude()
+    {
+        lock(_gate)
+        {
+            if(ClaudeHolding && _tun is not null) { return; }
+            var next=new Builder(this).SetSession("IBOX · Claude protection")!.SetMtu(1500)!
+                .AddAddress(TunIpv4,30)!.AddRoute("0.0.0.0",0)!.AddAddress(TunIpv6,126)!.AddRoute("::",0)!
+                .AddDnsServer(TunDns)!.AddAllowedApplication(AndroidClaudeGuard.Package)!.SetBlocking(false)!.Establish()
+                ??throw new InvalidOperationException("Android did not establish Claude protection.");
+            CloseTunnelLocked();_tun=next;ClaudeHolding=true;
+            UpdateNotification("Claude protection ON","Claude has no internet access while IBOX is disconnected.");
+        }
+    }
+
+    /// <summary>Creates or reuses the TUN and restarts tun2socks toward the selected SOCKS port.</summary>
     public void OpenTunnel(TunnelOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -170,13 +201,12 @@ public sealed class JackiVpnService : VpnService
             if (_tun is not null && _options is not null && _options.SameInterfaceAs(options))
             {
                 // Only the SOCKS endpoint changed (new core): restart tun2socks on the existing interface.
-                HevTunnel.Stop();
+                HevTunnel.Stop();_ownsHev=false;
                 StartHev(options);
                 _options = options;
                 return;
             }
 
-            CloseTunnelLocked();
             var builder = new Builder(this)
                 .SetSession("IBOX")!
                 .SetMtu(options.Mtu)!
@@ -188,8 +218,8 @@ public sealed class JackiVpnService : VpnService
                 .AddAddress(TunIpv6, 126)!
                 .AddRoute("::", 0)!
                 .SetBlocking(false)!
-                .SetMetered(false)!;
-            ApplyPerAppRouting(builder, options);
+                .SetMetered(options.Metered)!;
+            var capturesClaude=ApplyPerAppRouting(builder, options);
             if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu)
             {
                 // The link to a car (wireless Android Auto runs over Wi-Fi Direct, 192.168.49.x; wired and others over
@@ -203,7 +233,8 @@ public sealed class JackiVpnService : VpnService
                 }
             }
 
-            _tun = builder.Establish() ?? throw new InvalidOperationException("Android refused to create the VPN interface (VPN permission missing?).");
+            var established = builder.Establish() ?? throw new InvalidOperationException("Android refused to create the VPN interface (VPN permission missing?).");
+            CloseTunnelLocked();_tun=established;ClaudeHolding=false;_claudeCaptured=capturesClaude;
             StartHev(options);
             _options = options;
         }
@@ -222,19 +253,23 @@ public sealed class JackiVpnService : VpnService
         "com.google.android.apps.auto.carservice",
     ];
 
-    private void ApplyPerAppRouting(Builder builder, TunnelOptions options)
+    private bool ApplyPerAppRouting(Builder builder, TunnelOptions options)
     {
         var own = PackageName!;
         var packages = options.SplitPackages.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(p => p != own).ToArray();
+        if(!options.StrictSelected && MobileServices.Instance?.Settings.Current.KillSwitch.ClaudeOfflineBlock==true)
+        {
+            packages=options.SplitMode==SplitTunnelMode.OnlySelected ? packages.Append(AndroidClaudeGuard.Package).Distinct(StringComparer.Ordinal).ToArray() : packages.Where(p=>p!=AndroidClaudeGuard.Package).ToArray();
+        }
         if (options.SplitMode == SplitTunnelMode.OnlySelected)
         {
-            var allowed = 0;
+            var allowed = 0;var claudeAllowed=false;
             foreach (var p in packages)
             {
                 try
                 {
                     builder.AddAllowedApplication(p);
-                    allowed++;
+                    allowed++;if(p==AndroidClaudeGuard.Package) { claudeAllowed=true; }
                 }
                 catch (PackageManager.NameNotFoundException)
                 {
@@ -244,9 +279,10 @@ public sealed class JackiVpnService : VpnService
 
             if (allowed > 0)
             {
-                return;
+                return claudeAllowed;
             }
 
+            if(options.StrictSelected) {throw new InvalidOperationException("No sign-in application is available for the temporary tunnel.");}
             MobileServices.Instance?.Logger.LogWarning("Per-app VPN: none of the selected apps is installed; routing all apps instead.");
         }
 
@@ -280,6 +316,7 @@ public sealed class JackiVpnService : VpnService
                 }
             }
         }
+        return options.SplitMode!=SplitTunnelMode.ExcludeSelected || !packages.Contains(AndroidClaudeGuard.Package,StringComparer.Ordinal);
     }
 
     private void StartHev(TunnelOptions options)
@@ -291,6 +328,7 @@ public sealed class JackiVpnService : VpnService
         {
             throw new InvalidOperationException("tun2socks failed to start.");
         }
+        _ownsHev=true;
     }
 
     public void CloseTunnel()
@@ -301,13 +339,24 @@ public sealed class JackiVpnService : VpnService
         }
     }
 
+    internal void CloseLoginTunnel(int port,string username)
+    {
+        lock(_gate)
+        {
+            if(_options?.StrictSelected!=true || _options.SocksPort!=port || _options.SocksUser!=username) return;
+            CloseTunnelLocked();
+            UpdateNotification("IBOX", "Temporary sign-in connection ended");
+        }
+    }
+
     private void CloseTunnelLocked()
     {
+        ClaudeHolding=false;
         try
         {
-            if (HevTunnel.IsRunning())
+            if (_ownsHev)
             {
-                HevTunnel.Stop();
+                HevTunnel.Stop();_ownsHev=false;
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -344,28 +393,33 @@ public sealed class JackiVpnService : VpnService
         manager?.Notify(NotificationId, BuildNotification(title, text));
     }
 
-    public static void Stop(Context context)
+    public static void Stop(Context context)=>_ = StopQuietlyAsync(context);
+    private static async Task StopQuietlyAsync(Context context)
+    {
+        try {await StopAsync(context,CancellationToken.None).ConfigureAwait(false);}
+        catch(Exception ex) when(ex is not OutOfMemoryException) {MobileServices.Instance?.Logger.LogWarning("VPN service stop failed: {Kind}",ex.GetType().Name);}
+    }
+    public static async Task StopAsync(Context context,CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (Current is null)
-        {
-            return;
-        }
-
+        await LifecycleGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            context.StartService(new Intent(context, typeof(JackiVpnService)).SetAction(ActionStop));
+            JackiVpnService? current;
+            lock(StaticGate) {current=Current;if(current is null)return;current._stopping=true;}
+            try {context.StartService(new Intent(context,typeof(JackiVpnService)).SetAction(ActionStop));}
+            catch(Java.Lang.IllegalStateException)
+            {
+                await MainThread.InvokeOnMainThreadAsync(()=>{current.CloseTunnel();current.StopForeground(StopForegroundFlags.Remove);current.StopSelf();});
+            }
+            await current._destroyed.Task.WaitAsync(TimeSpan.FromSeconds(5),ct).ConfigureAwait(false);
         }
-        catch (Java.Lang.IllegalStateException)
-        {
-            // Background start restrictions: close the tunnel directly instead.
-            Current?.CloseTunnel();
-            Current?.StopSelf();
-        }
+        finally {LifecycleGate.Release();}
     }
 
     public override void OnRevoke()
     {
+        _stopping=true;
         CloseTunnel();
         Revoked?.Invoke(this, EventArgs.Empty);
         base.OnRevoke();
@@ -382,6 +436,7 @@ public sealed class JackiVpnService : VpnService
             }
         }
 
+        _stopping=true;_destroyed.TrySetResult();
         base.OnDestroy();
     }
 

@@ -6,16 +6,19 @@
     <RootNamespace>JackiVpn.Mobile</RootNamespace>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
+    <DefineConstants Condition="'$(IboxVisualProfile)' == 'Lightweight'">$(DefineConstants);IBOX_ANIMATION_FREE</DefineConstants>
+    <DefineConstants Condition="'$(IboxVisualProfile)' == 'Enhanced'">$(DefineConstants);IBOX_ENHANCED</DefineConstants>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
 
     <ApplicationTitle>IBOX</ApplicationTitle>
     <ApplicationId>com.jacki.vpn</ApplicationId>
-    <!-- Same version as Windows (Directory.Build.props); versionCode = major*10000 + minor*100 + patch. -->
+    <!-- Display version matches desktop; the internal code must not downgrade installed Android builds. -->
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <_JackiVerMajor>$(Version.Split('.')[0])</_JackiVerMajor>
     <_JackiVerMinor>$(Version.Split('.')[1])</_JackiVerMinor>
     <_JackiVerPatch>$(Version.Split('.')[2])</_JackiVerPatch>
     <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(_JackiVerMajor), 10000)), $([MSBuild]::Multiply($(_JackiVerMinor), 100)))), $(_JackiVerPatch)))</ApplicationVersion>
+    <ApplicationVersion Condition="'$(AndroidMinimumVersionCode)' != '' and '$(ApplicationVersion)' &lt; '$(AndroidMinimumVersionCode)'">$(AndroidMinimumVersionCode)</ApplicationVersion>
 
     <!-- hev-socks5-tunnel (VpnService TUN → SOCKS) requires Android 10. -->
     <SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
@@ -92,4 +95,10 @@
     <AndroidSigningKeyPass>file:$(JackiSigningPasswordFile)</AndroidSigningKeyPass>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(IboxReviewQa)' == 'true' and '$(Configuration)' == 'Debug' and '$(ApplicationId)' == 'com.jacki.vpn.review'">
+    <Compile Include="..\..\tests\JackiVpn.Mobile.Review\MobileLiveReview.cs" Link="Review\MobileLiveReview.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IboxLoginTunnelEndpoint)' != ''">
+    <AssemblyMetadata Include="IboxLoginTunnelEndpoint" Value="$(IboxLoginTunnelEndpoint)" />
+  </ItemGroup>
 </Project>

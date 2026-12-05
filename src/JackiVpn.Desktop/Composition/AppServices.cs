@@ -138,6 +138,8 @@ public sealed class AppServices : IAsyncDisposable
             BestDns = () => DnsFinder.BestForNetwork(),
             Traffic = () => Traffic?.CurrentPolicy(),
             DualOnlyTraffic = () => Traffic?.CurrentPolicy(dualOnly: true),
+            AuthorizeProfile = SubscriptionService.AuthorizeConnectionAsync,
+            BeforeBackendStop = ct=>ClaudeGuard?.BlockBeforeStopAsync(ct)??Task.CompletedTask,
             BeforeMainConnect = ct =>
             {
                 PortKeeper.Stop(); // IBOX's own core takes the proxy port now
@@ -202,6 +204,9 @@ public sealed class AppServices : IAsyncDisposable
         News = new Application.News.NewsService(Subscriptions,
             new Application.News.BroadcastClient(new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10) }) { Timeout = TimeSpan.FromSeconds(20) }),
             LoggerFactory.CreateLogger("JackiVpn.News"));
+        ClaudeGuard=new Application.Privacy.ClaudeNetworkGuard(Settings,()=>Orchestrator.State,new Services.WindowsClaudeGuard(Service));
+        if(!Sandboxed) { ClaudeGuard.Start(); }
+        Orchestrator.StatusChanged+=(_,status)=>ClaudeGuard.Observe(status.State);
         Agent = new Application.Agent.AgentPipeServer(
             new Application.Agent.AgentController(new Application.Agent.AgentDependencies
             {
@@ -351,6 +356,8 @@ public sealed class AppServices : IAsyncDisposable
     public SqliteSubscriptionRepository Subscriptions { get; }
     public SqliteHealthHistoryRepository HealthHistory { get; }
     public SqliteConnectionHistoryRepository ConnectionHistory { get; }
+    public Application.Privacy.ClaudeNetworkGuard ClaudeGuard { get; }
+
     public SettingsStore Settings { get; }
     public CoreBinaryCatalog Catalog { get; }
     public SingBoxCoreEngine SingBox { get; }
@@ -496,9 +503,10 @@ public sealed class AppServices : IAsyncDisposable
         {
             await Accounts.SaveActiveAsync(CancellationToken.None).ConfigureAwait(false);
             await Agent.DisposeAsync().ConfigureAwait(false);
-            Ibox.Dispose();
+                Ibox.Dispose();
             await RoutingEditor.DisposeAsync().ConfigureAwait(false);
             await Orchestrator.DisposeAsync().ConfigureAwait(false);
+        ClaudeGuard.Dispose();
         }
         finally
         {

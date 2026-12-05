@@ -206,6 +206,7 @@ public sealed record DnsSettings
 
 public sealed record KillSwitchSettings
 {
+    public bool ClaudeOfflineBlock { get; init; }
     public bool Enabled { get; init; }
     public bool AllowLan { get; init; } = true;
 
@@ -421,6 +422,8 @@ public sealed record UiSettings
 
     /// <summary>Force reduced motion regardless of the Windows setting.</summary>
     public bool ReduceMotion { get; init; }
+
+    public string? MobileVisualProfile { get; init; }
 
     /// <summary>"auto" (follow the device), "en" or "fa" (Persian, right-to-left).</summary>
     public string Language { get; init; } = "auto";

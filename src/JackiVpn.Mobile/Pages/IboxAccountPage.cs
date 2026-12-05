@@ -17,7 +17,7 @@ public sealed class IboxAccountPage : ContentPage
     private readonly Button _subTab = new();
     private readonly Button _musicTab = new();
     private bool _music;
-    private IDispatcherTimer? _timer;
+    private bool _openingMusic;
 
     private readonly bool _firstRun;
     private Grid? _tabs;
@@ -85,7 +85,7 @@ public sealed class IboxAccountPage : ContentPage
 
     protected override void OnDisappearing()
     {
-        _login?.Cancel();
+        if (!Navigation.NavigationStack.Contains(this) && !Navigation.ModalStack.Contains(this)) { _login?.Cancel(); }
         _s.Ibox.Watcher.Updated -= OnUpdated;
         _s.Ibox.SignInChanged -= OnSignedOut;
         if (_firstRun)
@@ -94,7 +94,6 @@ public sealed class IboxAccountPage : ContentPage
         }
 
         _s.Ibox.Watcher.Stop();            // no polling in the background; music keeps playing
-        _timer?.Stop();
         base.OnDisappearing();
     }
 
@@ -104,7 +103,6 @@ public sealed class IboxAccountPage : ContentPage
 
     private void Render()
     {
-        _timer?.Stop();
         if (!_s.Ibox.SignedIn)
         {
             _tabs!.IsVisible = false;
@@ -115,7 +113,12 @@ public sealed class IboxAccountPage : ContentPage
         _tabs!.IsVisible = true;
         _subTab.Opacity = _music ? 0.6 : 1;
         _musicTab.Opacity = _music ? 1 : 0.6;
-        _body.Content = _music ? MusicView() : new ScrollView { Content = SubscriptionView() };
+        if (_music)
+        {
+            if (!_openingMusic) { _openingMusic=true; _ = OpenMusicAsync(); }
+            return;
+        }
+        _body.Content = new ScrollView { Content = SubscriptionView() };
     }
 
     // ------------------------------------------------------------------ sign-in
@@ -147,6 +150,9 @@ public sealed class IboxAccountPage : ContentPage
     {
         var state = Hint(string.Empty);
         var col = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(16) };
+        var avatar=new Border {WidthRequest=76,HeightRequest=76,StrokeThickness=0,StrokeShape=new Microsoft.Maui.Controls.Shapes.RoundRectangle {CornerRadius=38},BackgroundColor=Controls.Rtl.Res("Surface2"),HorizontalOptions=LayoutOptions.Center,Margin=new Thickness(0,12)};
+        avatar.Content=_s.Ibox.PhotoPath is { } photo?new Image {Source=ImageSource.FromFile(photo),Aspect=Aspect.AspectFill}:new Controls.Icon {Name="user",Size=32,Color=Controls.Rtl.Res("Primary2")};
+        col.Add(avatar);
         col.Add(Head(Tx("Sign in with Telegram", "ورود با تلگرام")));
         col.Add(Hint(why + Tx(" The first sign-in always goes through Telegram.", " اولین ورود همیشه با تلگرام است.")));
         Button? button = null, viaBot = null;
@@ -163,6 +169,7 @@ public sealed class IboxAccountPage : ContentPage
             {
                 var device = IboxServices.DeviceName("Android");
                 state.Text = Tx("Preparing sign-in…", "در حال آماده‌سازی ورود…");
+                await using var tunnel=await TelegramLoginTunnel.BeginAsync(_s,text=>state.Text=text,ct);
                 var c = (official ? await login.StartOfficialAsync(device, ct) : null) ?? await login.StartAsync(device, ct);
                 state.Text = c.Official
                     ? Tx("The browser opens Telegram's sign-in page. Sign in there, then come back to IBOX: it continues by itself.",
@@ -198,7 +205,7 @@ public sealed class IboxAccountPage : ContentPage
                 ct.ThrowIfCancellationRequested();
                 done(result);
             }
-            catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or OperationCanceledException or InvalidOperationException or HttpRequestException)
+            catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or OperationCanceledException or InvalidOperationException or HttpRequestException or System.IO.IOException or System.Text.Json.JsonException or JackiVpn.Cores.Hosting.CoreStartException or System.ComponentModel.Win32Exception or ArgumentException)
             {
                 login.ReportFailure(e is OperationCanceledException);
                 state.Text = e is OperationCanceledException ? Tx("Sign-in cancelled.", "ورود لغو شد.") : Security.SecretRedactor.Redact(e.Message);
@@ -244,7 +251,7 @@ public sealed class IboxAccountPage : ContentPage
         var view = _s.Ibox.Watcher.Current;
         var status = Hint(view is null ? Tx("Loading…", "در حال دریافت…") : string.Empty);
         var col = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(16) };
-        col.Add(Head(view?.User is { } u ? Tx("Signed in as ", "وارد شده: ") + u.Display : Tx("Your subscription", "اشتراک تو")));
+        col.Add(Head((view?.User ?? _s.Ibox.User) is { } u ? Tx("Signed in as ", "وارد شده: ") + u.Display : Tx("Your subscription", "اشتراک تو")));
         col.Add(status);
         if (view is null)
         {
@@ -314,7 +321,8 @@ public sealed class IboxAccountPage : ContentPage
 
             if (c.Nex is { Member: true } nex)
             {
-                card.Add(new Label { Text = "Nex", Style = S("Title"), FontSize = 15, Margin = new Thickness(0, 8, 0, 0) });
+                var nexBody=new VerticalStackLayout {Spacing=12};
+                nexBody.Add(Hint(Tx("Choose where Nex exits, authorize your current network, or get a config for another app.","کشور خروجی Nex را انتخاب کن، اینترنت فعلی را ثبت کن یا کانفیگ را برای برنامهٔ دیگری بگیر.")));
                 if (nex.CanPickExit)
                 {
                     var items = new List<NexExit> { new(string.Empty, Tx("Automatic", "خودکار")) };
@@ -328,12 +336,13 @@ public sealed class IboxAccountPage : ContentPage
                             _ = Act(() => _s.Ibox.Account.NexExitAsync(c.Lid, x.Backend), Tx("Exit country changed.", "کشور خروجی عوض شد."));
                         }
                     };
-                    card.Add(picker);
+                    nexBody.Add(AccountManagementPage.Section("globe",Tx("Exit country","کشور خروجی"),Tx("Changes the exit for this Nex subscription.","کشور خروجی همین اشتراک Nex را تغییر می‌دهد."),picker));
                 }
 
-                card.Add(Btn(Tx("Allow this network (L2TP / OpenVPN)", "ثبت اینترنت فعلی (L2TP / OpenVPN)"), () => Act(() => _s.Ibox.Account.NexAllowAsync(c.Lid),
+                nexBody.Add(Btn(Tx("Allow this network (L2TP / OpenVPN)", "ثبت اینترنت فعلی (L2TP / OpenVPN)"), () => Act(() => _s.Ibox.Account.NexAllowAsync(c.Lid),
                     Tx("This network's address is allowed. If it says you're on VPN, disconnect IBOX first.", "آدرس این اینترنت ثبت شد. اگر گفت به VPN وصلی، اول IBOX را قطع کن."))));
-                card.Add(Btn(Tx("Nex configs", "کانفیگ‌های Nex"), () => ShowConfigs(c.Lid, status)));
+                nexBody.Add(Btn(Tx("Nex configs", "کانفیگ‌های Nex"), () => ShowConfigs(c.Lid, status)));
+                card.Add(AccountManagementPage.Section("shield","Nex",Tx("Subscription controls","کنترل‌های اشتراک"),nexBody));
             }
 
             foreach (var r in c.Requests.Where(r => r.Pending))
@@ -411,198 +420,9 @@ public sealed class IboxAccountPage : ContentPage
         await Navigation.PushAsync(new ContentPage { Title = Tx("Nex configs", "کانفیگ‌های Nex"), FlowDirection = L.Flow, Content = new ScrollView { Content = col } });
     }
 
-    // ------------------------------------------------------------------ music
-    private static DateTime _musicTried = DateTime.MinValue;
-
-    private View MusicView()
+    private async Task OpenMusicAsync()
     {
-        var m = _s.Ibox.Music;
-        var ibox = _s.Ibox;
-        Action rerender = Render;
-        if (!m.SignedIn && ibox.SignedIn && DateTime.UtcNow - _musicTried > TimeSpan.FromSeconds(30))
-        {
-            // Already signed in to IBOX: open music with the same account, no second sign-in.
-            _musicTried = DateTime.UtcNow;
-            _ = Connect();
-            return new VerticalStackLayout { Padding = new Thickness(16), Children = { Hint(Tx("Opening your music…", "در حال باز کردن موزیک…")) } };
-
-            async Task Connect()
-            {
-                await ibox.EnsureMusicAsync();
-                rerender();
-            }
-        }
-
-        if (!m.SignedIn)
-        {
-            var user = new Entry { Placeholder = Tx("Telegram @username or numeric id", "@نام کاربری یا شناسه عددی تلگرام") };
-            var pass = new Entry { Placeholder = Tx("Password", "رمز"), IsPassword = true };
-            var err = Hint(string.Empty);
-            var pw = new VerticalStackLayout { Spacing = 6, Margin = new Thickness(0, 18, 0, 0) };
-            pw.Add(new Label { Text = Tx("Or with your backup password", "یا با رمز پشتیبان"), Style = S("Title"), FontSize = 15 });
-            pw.Add(user);
-            pw.Add(pass);
-            pw.Add(Btn(Tx("Sign in", "ورود"), async () =>
-            {
-                try
-                {
-                    await m.PasswordLoginAsync(user.Text ?? string.Empty, pass.Text ?? string.Empty, IboxServices.DeviceName("Android"));
-                    Render();
-                }
-                catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or ArgumentException)
-                {
-                    err.Text = e.Message;
-                }
-            }));
-            pw.Add(err);
-            return new ScrollView { Content = SignIn(m.Login, Tx("Sign in to IBOX music with Telegram to play your library here.", "با تلگرام وارد موزیک IBOX شو تا آهنگ‌هایت را همین‌جا پخش کنی."), r => { m.Accept(r); Render(); }, pw) };
-        }
-
-        if (m.NeedsPassword)
-        {
-            return new ScrollView { Content = PasswordForm(m, true, Render) };
-        }
-
-        var player = _s.Ibox.Player ??= new MusicPlayer(new AndroidAudioOutput(global::Android.App.Application.Context), (t, s) => m.SavePositionAsync(t, s));
-        var lists = new Picker { Title = Tx("List", "فهرست") };
-        var songs = new CollectionView { SelectionMode = SelectionMode.Single };
-        songs.ItemTemplate = new DataTemplate(() =>
-        {
-            var l = new Label { Padding = new Thickness(4, 10), Style = S("Value"), FontSize = 14 };
-            l.SetBinding(Label.TextProperty, nameof(MusicTrack.Line));
-            return l;
-        });
-        var title = new Label { Text = player.Track?.Line ?? Tx("Nothing playing", "چیزی پخش نمی‌شود"), Style = S("Title"), FontSize = 15, LineBreakMode = LineBreakMode.TailTruncation };
-        var seek = new Slider { Minimum = 0, Maximum = 1 };
-        var time = Hint(string.Empty);
-        var play = new Button { Text = "▶", Style = S("Primary"), WidthRequest = 64 };
-        play.Clicked += async (_, _) => await player.PlayPauseAsync();
-        var prev = new Button { Text = "⏮" };
-        prev.Clicked += async (_, _) => await player.PreviousAsync();
-        var next = new Button { Text = "⏭" };
-        next.Clicked += async (_, _) => await player.NextAsync();
-        var seeking = false;
-        seek.DragStarted += (_, _) => seeking = true;
-        seek.DragCompleted += (_, _) =>
-        {
-            seeking = false;
-            player.Seek(TimeSpan.FromSeconds(seek.Value));
-        };
-        var controls = new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.Center, FlowDirection = FlowDirection.LeftToRight, Children = { prev, play, next } };
-        var bar = new VerticalStackLayout { Spacing = 4, Padding = new Thickness(16, 8), Children = { title, seek, time, controls } };
-        var top = new VerticalStackLayout { Padding = new Thickness(16, 8, 16, 0), Spacing = 4, Children = { lists } };
-        var more = new HorizontalStackLayout { Spacing = 8 };
-        more.Add(Btn(Tx("Change password", "تغییر رمز"), () => Navigation.PushAsync(new ContentPage { Title = Tx("Backup password", "رمز پشتیبان"), FlowDirection = L.Flow, Content = new ScrollView { Content = PasswordForm(m, false, () => _ = Navigation.PopAsync()) } })));
-        more.Add(Btn(Tx("Sign out", "خروج"), async () =>
-        {
-            if (player.IsPlaying)
-            {
-                await player.PlayPauseAsync();
-            }
-
-            await m.SignOutAsync();
-            Render();
-        }));
-        top.Add(more);
-        var root = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) } };
-        root.Add(top, 0, 0);
-        root.Add(songs, 0, 1);
-        root.Add(bar, 0, 2);
-
-        _timer = Dispatcher.CreateTimer();
-        _timer.Interval = TimeSpan.FromSeconds(1);
-        _timer.Tick += (_, _) =>
-        {
-            title.Text = player.Error ?? player.Track?.Line ?? Tx("Nothing playing", "چیزی پخش نمی‌شود");
-            play.Text = player.IsPlaying ? "⏸" : "▶";
-            var d = player.Duration ?? TimeSpan.Zero;
-            seek.Maximum = Math.Max(1, d.TotalSeconds);
-            if (!seeking)
-            {
-                seek.Value = Math.Min(player.Position.TotalSeconds, seek.Maximum);
-            }
-
-            time.Text = L.N($"{player.Position:m\\:ss} / {d:m\\:ss}");
-            player.Tick();
-        };
-        _timer.Start();
-
-        MusicLibrary? lib = null;
-        IReadOnlyList<MusicTrack> Pick() => lib is null ? [] : lists.SelectedIndex switch
-        {
-            1 => lib.Likes,
-            var i when i >= 2 && i - 2 < lib.Playlists.Count => lib.Playlists[i - 2].Songs,
-            _ => lib.Songs,
-        };
-        lists.SelectedIndexChanged += (_, _) => songs.ItemsSource = Pick();
-        songs.SelectionChanged += (_, e) =>
-        {
-            if (e.CurrentSelection.FirstOrDefault() is MusicTrack t)
-            {
-                var all = Pick();
-                player.Play(all, all.ToList().IndexOf(t));
-                songs.SelectedItem = null;
-            }
-        };
-        _ = Load();
-        return root;
-
-        async Task Load()
-        {
-            time.Text = Tx("Loading your library…", "در حال دریافت آهنگ‌ها…");
-            try
-            {
-                lib = await m.LibraryAsync();
-                lists.ItemsSource = new[] { Tx("My songs", "آهنگ‌های من") + $" ({lib.Songs.Count})", Tx("Liked", "پسندیده‌ها") + $" ({lib.Likes.Count})" }
-                    .Concat(lib.Playlists.Select(p => $"{p.Name} ({p.Songs.Count})")).ToList();
-                lists.SelectedIndex = 0;
-                time.Text = string.Empty;
-            }
-            catch (Exception e) when (e is LoginFailedException or ServiceUnreachableException or InvalidOperationException)
-            {
-                time.Text = e.Message;
-                if (!m.SignedIn)
-                {
-                    Render();
-                }
-            }
-        }
-    }
-
-    private static View PasswordForm(MusicClient m, bool first, Action done)
-    {
-        var old = new Entry { IsPassword = true, Placeholder = Tx("Current password or recovery code", "رمز فعلی یا کد بازیابی"), IsVisible = !first };
-        var a = new Entry { IsPassword = true, Placeholder = Tx("New password (8+ characters)", "رمز جدید (حداقل ۸ کاراکتر)") };
-        var b = new Entry { IsPassword = true, Placeholder = Tx("Again", "تکرار") };
-        var err = Hint(string.Empty);
-        var col = new VerticalStackLayout { Spacing = 8, Padding = new Thickness(16) };
-        col.Add(Head(first ? Tx("Choose a backup password", "یک رمز پشتیبان انتخاب کن") : Tx("Change your backup password", "تغییر رمز پشتیبان")));
-        col.Add(Hint(first
-            ? Tx("One time only. With it you can open your music in IBOX even when Telegram is not at hand. It is stored only as a hash on the server; the admin can reset it if you forget it.",
-                "فقط یک بار. با آن وقتی تلگرام در دسترس نیست هم می‌توانی موزیکت را در IBOX باز کنی. روی سرور فقط هش آن نگه داشته می‌شود و اگر فراموشش کنی، مدیر می‌تواند ریستش کند.")
-            : Tx("Enter your current password, or the recovery code the admin sent you.", "رمز فعلی یا کد بازیابی‌ای که مدیر فرستاده را وارد کن.")));
-        col.Add(old);
-        col.Add(a);
-        col.Add(b);
-        col.Add(Btn(Tx("Save", "ذخیره"), async () =>
-        {
-            if (a.Text != b.Text)
-            {
-                err.Text = Tx("The two passwords are not the same.", "دو رمز یکی نیستند.");
-                return;
-            }
-
-            try
-            {
-                await m.SetPasswordAsync(a.Text ?? string.Empty, first ? null : old.Text);
-                done();
-            }
-            catch (Exception e) when (e is ArgumentException or LoginFailedException or ServiceUnreachableException or InvalidOperationException)
-            {
-                err.Text = e.Message;
-            }
-        }, primary: true));
-        col.Add(err);
-        return col;
+        try { if(Navigation.NavigationStack.LastOrDefault()==this) {await Navigation.PopAsync(false);} await MiniAppPage.OpenAsync(_s,true); }
+        finally { _openingMusic=false; }
     }
 }

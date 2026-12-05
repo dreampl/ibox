@@ -20,6 +20,7 @@ internal sealed class EasySetupView : Grid
     private readonly MainViewModel _main;
     private readonly TextBlock _step = new() { Margin = new Thickness(0,0,0,16) };
     private readonly StackPanel _body = new();
+    private readonly PrismGlow _glow=new();
     private readonly UniformGrid _actions = new() { Columns = 3, Margin = new Thickness(-6,10,-6,0) };
     private readonly SetupGlyph _hero = new() { Width = 76, Height = 76, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,0,0,26) };
     private SetupSymbol _symbol = SetupSymbol.Telegram;
@@ -33,6 +34,8 @@ internal sealed class EasySetupView : Grid
         _services = services; _main = main;
         SetResourceReference(BackgroundProperty, "B.WindowFill");
         _hero.Reduced = services.Settings.Current.Ui.ReduceMotion;
+        _glow.Reduced=Reduced;Children.Add(_glow);
+        MouseMove+=(_,e)=> { _glow.FocalPoint=Math.Clamp(e.GetPosition(this).X/Math.Max(1,ActualWidth),0,1);_glow.InvalidateVisual(); };
         _stage.Children.Add(_hero);
         _actions.SizeChanged += (_,_) => { foreach (Button tile in _actions.Children) { tile.Width = tile.Height = Math.Max(72, Math.Min(156, _actions.ActualWidth / 3 - 12)); } };
         Children.Add(new Viewbox { Child = _stage, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -51,6 +54,7 @@ internal sealed class EasySetupView : Grid
     private async Task FinishAsync(bool choose = false)
     {
         if (_finishing) { return; }
+        _glow.Visibility=Visibility.Collapsed;
         _finishing = true;
         _body.Children.Clear(); _step.Text = "IBOX";
         _stage.Children[0].Visibility = Visibility.Collapsed;
@@ -83,6 +87,7 @@ internal sealed class EasySetupView : Grid
 
     private void Page(int step, string title, string detail)
     {
+        _glow.Reduced=Reduced;
         SetResourceReference(BackgroundProperty, "B.WindowFill");
         _stage.Children[0].Visibility = Visibility.Visible;
         _step.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
@@ -122,19 +127,33 @@ internal sealed class EasySetupView : Grid
 
     private void Advanced()
     {
-        Page(1, "Make IBOX yours", "Optional settings. Choose a theme and language, then continue.");
-        foreach (var (name, theme) in new[] { ("Dark", Domain.Settings.AppTheme.Dark), ("Light", Domain.Settings.AppTheme.Light), ("Follow system", Domain.Settings.AppTheme.System) })
-            AddBody(Button(name, () => _services.Settings.Update(s => s with { Ui = s.Ui with { Theme = theme } }), false));
-        var options = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        foreach (var (name, language) in new[] { ("فارسی", "fa"), ("English", "en"), ("System language", "auto") })
+        Page(1,"Make IBOX yours","Appearance and language can always be changed in Settings.");
+        _body.Children.Remove(_actions);
+        System.Windows.Controls.Primitives.UniformGrid Section(string title)
         {
-            var choice = new Button { Content = name, Margin = new Thickness(6), MinHeight = 40 };
-            choice.Click += (_,_) => _services.Settings.Update(s => s with { Ui = s.Ui with { Language = language } }); options.Children.Add(choice);
+            var heading=new TextBlock { Text=title,FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(6,12,6,4) };heading.SetResourceReference(TextBlock.ForegroundProperty,"B.Text");_body.Children.Add(heading);
+            var choices=new System.Windows.Controls.Primitives.UniformGrid { Columns=3 };_body.Children.Add(choices);return choices;
         }
-        AddBody(options);
-        var reduce = new CheckBox { Content = "Reduce motion", IsChecked = Reduced, Margin = new Thickness(6,12,0,12) };
-        reduce.Click += (_,_) => { _services.Settings.Update(s => s with { Ui = s.Ui with { ReduceMotion = reduce.IsChecked == true } }); _hero.Reduced = Reduced; }; AddBody(reduce);
-        AddBody(Button("Continue", Account));
+        void Selected(Button button,bool selected)
+        {
+            button.BorderThickness=new Thickness(selected?2:0);button.SetResourceReference(Control.BorderBrushProperty,"B.Accent");
+            if(selected) { button.SetResourceReference(Control.BackgroundProperty,"B.AccentSoft"); }
+        }
+        var themes=Section("Appearance");
+        foreach(var (name,theme) in new[] { ("Dark",Domain.Settings.AppTheme.Dark),("Light",Domain.Settings.AppTheme.Light),("Follow system",Domain.Settings.AppTheme.System) })
+        {
+            var choice=Button(name,()=> { _services.Settings.Update(s=>s with { Ui=s.Ui with { Theme=theme } });Advanced(); },false);
+            Selected(choice,_services.Settings.Current.Ui.Theme==theme || theme==Domain.Settings.AppTheme.Dark && _services.Settings.Current.Ui.Theme is Domain.Settings.AppTheme.Black or Domain.Settings.AppTheme.Blue or Domain.Settings.AppTheme.Gray);themes.Children.Add(choice);
+        }
+        var languages=Section("Language");
+        foreach(var (name,language) in new[] { ("فارسی","fa"),("English","en"),("System language","auto") })
+        {
+            var choice=Button(name,()=> { _services.Settings.Update(s=>s with { Ui=s.Ui with { Language=language } });Advanced(); },false);
+            Selected(choice,_services.Settings.Current.Ui.Language==language);languages.Children.Add(choice);
+        }
+        var reduce=new CheckBox { Content="Reduce motion",IsChecked=Reduced,Margin=new Thickness(6,12,0,12) };
+        reduce.Click+=(_,_)=> { _services.Settings.Update(s=>s with { Ui=s.Ui with { ReduceMotion=reduce.IsChecked==true } });_hero.Reduced=Reduced; };
+        _body.Children.Add(reduce);var next=new Button { Content="Continue",Margin=new Thickness(6),MinHeight=44 };next.Click+=(_,_)=>Account();_body.Children.Add(next);
     }
 
     private async Task ImportAccountAsync()

@@ -18,6 +18,7 @@ public static class IpcProtocol
 
 public static class IpcMethods
 {
+    public const string ClaudeGuard = "claude.guard";
     public const string Hello = "hello";
     public const string GetStatus = "status.get";
     public const string StartTunnel = "tunnel.start";
@@ -53,6 +54,8 @@ public static class IpcMethods
         GetConnections, SetTrafficLimits, SetAdapterDns, ApplyTimeZone, RestoreTimeZone,
     };
 }
+
+public sealed record ClaudeGuardRequest(bool Enabled, bool Connected);
 
 [JsonConverter(typeof(JsonStringEnumConverter<IpcMessageKind>))]
 public enum IpcMessageKind

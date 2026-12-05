@@ -35,6 +35,11 @@ public sealed class ServiceRequestHandler(
         logger.LogDebug("IPC {Method} from pid {Pid}.", method, client.ProcessId);
         switch (method)
         {
+            case IpcMethods.ClaudeGuard:
+            {
+                var guard = Parse<ClaudeGuardRequest>(payload);
+                return IpcFraming.ToElement(await ClaudeFirewall.ApplyAsync(client, guard.Enabled, guard.Connected, ct).ConfigureAwait(false));
+            }
             case IpcMethods.GetStatus:
                 return IpcFraming.ToElement(tunnel.Status);
 

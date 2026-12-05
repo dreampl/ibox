@@ -118,6 +118,8 @@ public sealed class MobileServices : IAsyncDisposable
             NetworkKey = networkKey,
             Traffic = () => Traffic?.CurrentPolicy(),
             DualOnlyTraffic = () => Traffic?.CurrentPolicy(dualOnly: true),
+            AuthorizeProfile = SubscriptionService.AuthorizeConnectionAsync,
+            BeforeBackendStop = ct=>ClaudeGuard?.BlockBeforeStopAsync(ct)??Task.CompletedTask,
             BeforeMainConnect = ct => DualVpn.PrepareMainAsync(ct),
             Limits = () => Traffic?.CurrentLimits() ?? Domain.Usage.TrafficLimits.None,
             Rescue = Rescue,
@@ -185,6 +187,9 @@ public sealed class MobileServices : IAsyncDisposable
         {
             WaitForUpkeep = ct => Background.WaitUntilAllowedAsync(Application.Background.BackgroundWork.Upkeep, ct),
         };
+        ClaudeGuard=new Application.Privacy.ClaudeNetworkGuard(Settings,()=>Orchestrator.State,new AndroidClaudeGuard(context,this));
+        ClaudeGuard.Start();
+        Orchestrator.StatusChanged+=(_,status)=>ClaudeGuard.Observe(status.State);
         Activity = new ActivityMonitor(this);
         Orchestrator.StatusChanged += (_, st) => StatusSurfaces.Update(context, st);
 
@@ -309,6 +314,8 @@ public sealed class MobileServices : IAsyncDisposable
     public SqliteSubscriptionRepository Subscriptions { get; }
     public SqliteHealthHistoryRepository HealthHistory { get; }
     public SqliteConnectionHistoryRepository ConnectionHistory { get; }
+    public Application.Privacy.ClaudeNetworkGuard ClaudeGuard { get; }
+
     public SettingsStore Settings { get; }
     public CoreBinaryCatalog Catalog { get; }
     public SingBoxCoreEngine SingBox { get; }
@@ -327,17 +334,20 @@ public sealed class MobileServices : IAsyncDisposable
     public ConnectionOrchestrator Orchestrator { get; }
     public CancellationToken Lifetime => _lifetime.Token;
 
-    private int _initialized;
+    private readonly object _initializeGate = new();
+    private Task? _initializeTask;
+    private Task? _settingsReady;
+    public Task InitializeSettingsAsync() {lock(_initializeGate) {return _settingsReady??=Settings.LoadAsync(Lifetime);}}
 
     /// <summary>Loads settings and history; safe to call more than once.</summary>
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
-        if (Interlocked.Exchange(ref _initialized, 1) == 1)
-        {
-            return;
-        }
+        lock (_initializeGate) { return _initializeTask ??= InitializeCoreAsync(); }
+    }
 
-        await Settings.LoadAsync(Lifetime).ConfigureAwait(false);
+    private async Task InitializeCoreAsync()
+    {
+        await InitializeSettingsAsync().ConfigureAwait(false);
         await CopySeedRuleSetsAsync().ConfigureAwait(false);
         if (Settings.Current.Routing is { Rules.Count: 0, Preset: Domain.Routing.RoutingPreset.Rule or Domain.Routing.RoutingPreset.IranFriendly } routing)
         {
@@ -379,7 +389,7 @@ public sealed class MobileServices : IAsyncDisposable
         AccountImport = new Application.Account.AccountSubscriptionImport(Ibox, SubscriptionService, Subscriptions, DataDir, LoggerFactory.CreateLogger("JackiVpn.Account"));
         AccountImport.Attach(Lifetime);
         Ibox.Phone.SampleBattery = () => ((int?)Math.Round(Microsoft.Maui.Devices.Battery.Default.ChargeLevel * 100), Microsoft.Maui.Devices.Battery.Default.State == Microsoft.Maui.Devices.BatteryState.Charging);
-        Ibox.AttachControl(Profiles, Orchestrator, "Android", typeof(JackiVpn.Application.Account.IboxServices).Assembly.GetName().Version?.ToString() ?? "unknown");
+        Ibox.AttachControl(Profiles, Orchestrator, "Android", typeof(JackiVpn.Application.Account.IboxServices).Assembly.GetName().Version?.ToString() ?? "unknown",$"{DeviceInfo.Current.Manufacturer} {DeviceInfo.Current.Model}");
         _ = Task.Run(async () =>
         {
             try
@@ -419,6 +429,7 @@ public sealed class MobileServices : IAsyncDisposable
         Ibox.Dispose();
         await Usage.DisposeAsync().ConfigureAwait(false);
         await Orchestrator.DisposeAsync().ConfigureAwait(false);
+        ClaudeGuard.Dispose();
         await _lifetime.CancelAsync().ConfigureAwait(false);
         await Settings.FlushAsync().ConfigureAwait(false);
         _fetcher.Dispose();

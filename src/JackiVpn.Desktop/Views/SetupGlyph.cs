@@ -11,6 +11,7 @@ internal sealed class SetupGlyph : FrameworkElement
     private (double X,double Y)[] _from = SetupSymbols.Points(SetupSymbol.Brand), _to = SetupSymbols.Points(SetupSymbol.Brand);
     private static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(nameof(Progress), typeof(double), typeof(SetupGlyph), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
     private double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty,value); }
+    public SetupGlyph() { FlowDirection=FlowDirection.LeftToRight; }
     public bool Reduced { get; set; }
     public void Morph(SetupSymbol symbol)
     {
@@ -24,8 +25,8 @@ internal sealed class SetupGlyph : FrameworkElement
     {
         var geometry = new StreamGeometry(); var p=Progress;
         Point At(int i) => new((_from[i].X+(_to[i].X-_from[i].X)*p)*ActualWidth/24,(_from[i].Y+(_to[i].Y-_from[i].Y)*p)*ActualHeight/24);
-        using(var ctx=geometry.Open()) { ctx.BeginFigure(At(0),false,false); for(var i=1;i<_to.Length;i++) { ctx.LineTo(At(i),true,true); } }
+        using(var ctx=geometry.Open()) { for(var stroke=0;stroke<SetupSymbols.StrokeCount;stroke++) { if(!SetupSymbols.VisibleStroke(_from,_to,p,stroke)) { continue; } var start=stroke*SetupSymbols.SamplesPerStroke; ctx.BeginFigure(At(start),false,false); for(var i=1;i<SetupSymbols.SamplesPerStroke;i++) { ctx.LineTo(At(start+i),true,true); } } }
         var brush = TryFindResource("B.Text") as Brush ?? Brushes.White;
-        dc.DrawGeometry(null,new Pen(brush,1.8) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round, LineJoin=PenLineJoin.Round },geometry);
+        dc.DrawGeometry(null,new Pen(brush,2.4) { StartLineCap=PenLineCap.Round, EndLineCap=PenLineCap.Round, LineJoin=PenLineJoin.Round },geometry);
     }
 }

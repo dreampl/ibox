@@ -103,6 +103,7 @@ public sealed class OrbView : GraphicsView
             }
 
             var preset = ThinkingOrbs.Resolve(owner.State, size);
+            PrismRibbons.Draw(canvas,dirtyRect,owner.Time(preset),.5,.5);
             ThinkingOrbs.Compute(preset, size, owner.Time(preset), _frame);
             var ox = dirtyRect.X + ((dirtyRect.Width - size) / 2);
             var oy = dirtyRect.Y + ((dirtyRect.Height - size) / 2);

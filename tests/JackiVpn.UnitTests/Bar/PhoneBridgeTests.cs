@@ -42,7 +42,7 @@ public sealed class PhoneBridgeTests
     [Fact]
     public void Clock_outline_stays_circular_between_morph_samples()
     {
-        var outline=SetupSymbols.Points(SetupSymbol.Later).Take(115);
+        var outline=SetupSymbols.Points(SetupSymbol.Later).Take(SetupSymbols.SamplesPerStroke);
         outline.Should().OnlyContain(p=>Math.Abs(Math.Sqrt(Math.Pow(p.X-12,2)+Math.Pow(p.Y-12,2))-9)<0.01);
     }
 

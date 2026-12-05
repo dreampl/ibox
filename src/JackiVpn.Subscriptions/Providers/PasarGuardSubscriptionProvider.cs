@@ -99,6 +99,11 @@ public sealed class PasarGuardSubscriptionProvider(IHttpFetcher fetcher, IConfig
             }
         }
 
+        if(request.RequireDeviceAdmission && (head is null || head.StatusCode is <200 or >=300))
+        {
+            return SubscriptionFetchResult.Fail(FetchFailureKind.Network,"The provider could not confirm device access. A cached config endpoint cannot authorize this device.",head?.StatusCode,trace);
+        }
+
         if (head is not null)
         {
             if (head.StatusCode is 401 or 403 or 404 or 410 or 429)

@@ -21,6 +21,7 @@ public sealed class OrbView : Control
     private static readonly List<OrbView> Running = [];
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
     private static DispatcherTimer? _timer;
+    private double _lightFocus=.5;
     private readonly OrbFrame _frame = new();
     private readonly Dictionary<int, IImmutableSolidColorBrush> _brushes = [];
     private readonly Dictionary<int, ImmutablePen> _pens = [];
@@ -32,7 +33,8 @@ public sealed class OrbView : Control
 
     public OrbView()
     {
-        IsHitTestVisible = false;
+        IsHitTestVisible = true;
+        PointerMoved+=(_,e)=> { _lightFocus=Math.Clamp(e.GetPosition(this).X/Math.Max(1,Bounds.Width),0,1);InvalidateVisual(); };
     }
 
     public OrbState State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
@@ -111,6 +113,7 @@ public sealed class OrbView : Control
         }
 
         var preset = ThinkingOrbs.Resolve(State, size);
+        using(context.PushOpacity(.35)) { PrismGlow.Draw(context,Bounds.Width,Bounds.Height,Clock.Elapsed.TotalSeconds,_lightFocus); }
         ThinkingOrbs.Compute(preset, size, Clock.Elapsed.TotalSeconds * preset.Speed, _frame);
         var ox = (Bounds.Width - size) / 2;
         var oy = (Bounds.Height - size) / 2;

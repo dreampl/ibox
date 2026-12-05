@@ -65,6 +65,27 @@ public sealed class IboxAccountTests
         server.Seen.Should().HaveCount(1);
     }
 
+    [Fact]
+    public async Task Starting_login_recovers_from_a_gateway_error_without_changing_the_verifier()
+    {
+        var(account,server,_)=Panel();var calls=0;
+        server.Answer=(_,_)=>++calls==1?Json(HttpStatusCode.BadGateway,"{}"):Json(HttpStatusCode.OK,"{\"nonce\":\"stable\",\"url\":\"https://t.me/Jacki_core_bot\",\"ttl\":600}");
+        var challenge=await account.Login.StartAsync("Linux",TestContext.Current.CancellationToken);
+        server.Seen.Should().HaveCount(2);server.Seen.Select(s=>s.Body["vh"]!.ToString()).Distinct().Should().ContainSingle().Which.Should().Be(TelegramLogin.Hash(challenge.Verifier));
+    }
+    [Fact]
+    public async Task Login_rejection_is_not_retried()
+    {
+        var(account,server,_)=Panel();server.Answer=(_,_)=>Json(HttpStatusCode.Forbidden,"{\"error\":\"Rejected\"}");
+        await account.Invoking(a=>a.Login.StartOfficialAsync("Linux",TestContext.Current.CancellationToken)).Should().ThrowAsync<LoginFailedException>().WithMessage("Rejected");server.Seen.Should().ContainSingle();
+    }
+    [Fact]
+    public async Task Cancelling_the_initial_login_stops_automatic_retries()
+    {
+        var(account,server,_)=Panel();using var stop=new CancellationTokenSource();server.Answer=(_,_)=>{stop.Cancel();return Json(HttpStatusCode.ServiceUnavailable,"{}");};
+        await account.Invoking(a=>a.Login.StartAsync("Linux",stop.Token)).Should().ThrowAsync<OperationCanceledException>();server.Seen.Should().ContainSingle();
+    }
+
     /// <summary>Answers by path; records what the app sent.</summary>
     private sealed class FakeServer : HttpMessageHandler
     {
@@ -97,6 +118,23 @@ public sealed class IboxAccountTests
         var server = new FakeServer();
         var tokens = new MemoryTokenStore();
         return (new IboxAccount(new IboxHttp(new HttpClient(server), IboxEndpoints.Panel), tokens), server, tokens);
+    }
+
+    [Fact]
+    public async Task An_old_unauthorized_reply_cannot_sign_out_a_new_session()
+    {
+        var (account,server,tokens)=Panel();tokens.Set(IboxAccount.TokenName,"old-session");var signedOut=false;
+        account.SignedOut+=(_,_)=>signedOut=true;
+        server.Answer=(_,_)=> {account.Accept(new LoginResult("new-session",new TelegramUser(9,"New user",null),new JsonObject()));return Json(HttpStatusCode.Unauthorized,"{}");};
+        await account.GetAsync(ct:TestContext.Current.CancellationToken);
+        tokens.Get(IboxAccount.TokenName).Should().Be("new-session");signedOut.Should().BeFalse();
+    }
+    [Fact]
+    public async Task A_reply_for_the_previous_account_is_not_shown_as_the_new_account()
+    {
+        var (account,server,tokens)=Panel();tokens.Set(IboxAccount.TokenName,"old-session");using var watcher=new AccountWatcher(account);
+        server.Answer=(_,_)=> {account.Accept(new LoginResult("new-session",new TelegramUser(9,"New user",null),new JsonObject()));return Json(HttpStatusCode.OK,App);};
+        await watcher.RefreshAsync(TestContext.Current.CancellationToken);watcher.Current.Should().BeNull();
     }
 
     private const string App = """

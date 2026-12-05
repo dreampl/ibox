@@ -32,6 +32,8 @@ public sealed record ConnectRequest
 
     /// <summary>Smart mode: restrict the pool to one subscription (default: the anchor's subscription).</summary>
     public string? SubscriptionId { get; init; }
+    public string? CountryCode { get; init; }
+    public bool PreferRelay { get; init; }
 
     /// <summary>
     /// The Dual VPN on its own (the main VPN off): <see cref="ProfileId"/> is its server and carries all traffic. A
@@ -83,6 +85,9 @@ public sealed record OrchestratorDependencies
 
     /// <summary>Called before a main (not Dual-VPN-only) connect: e.g. an IPsec second VPN switches to split tunnel.</summary>
     public Func<CancellationToken, Task>? BeforeMainConnect { get; init; }
+
+    public Func<ProxyProfile,CancellationToken,Task<ProxyProfile>>? AuthorizeProfile { get; init; }
+    public Func<CancellationToken,Task>? BeforeBackendStop { get; init; }
 
     /// <summary>Relay limits a new session starts with.</summary>
     public Func<Domain.Usage.TrafficLimits> Limits { get; init; } = static () => Domain.Usage.TrafficLimits.None;
@@ -302,8 +307,9 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
                 throw new ConnectionException("No usable server: every server in the pool failed its health check.");
             }
 
+            if(request.PreferRelay) { candidates=CountrySelection.RelayFirst(candidates); }
             _state.Transition(ConnectionState.Connecting, "starting tunnel");
-            var session = new Session(generation, backend, pool.Profiles, smart, pool.OwnedIds) { TestedCount = tested, DualOnly = request.DualOnly };
+            var session = new Session(generation, backend, pool.Profiles, smart, pool.OwnedIds) { TestedCount = tested, DualOnly = request.DualOnly, PreferRelay=request.PreferRelay };
             started = session;
             AttachEvents(session);
             var errors = new List<string>();
@@ -463,7 +469,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
         List<ProxyProfile> pool;
         if (smart)
         {
-            var subscriptionId = request.SubscriptionId ?? anchor?.Origin.SubscriptionId;
+            var subscriptionId = request.SubscriptionId ?? (request.CountryCode is null ? anchor?.Origin.SubscriptionId : null);
             pool = subscriptionId is null ? all : all.Where(p => p.Origin.SubscriptionId == subscriptionId).ToList();
         }
         else
@@ -474,6 +480,11 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
             }
 
             pool = [anchor];
+        }
+
+        if (request.CountryCode is { } country)
+        {
+            pool = CountrySelection.Restrict(pool,country,p=>_d.Insights.Get(p.Fingerprint)?.Exit?.CountryCode);
         }
 
         if (pool.Count == 0)
@@ -780,6 +791,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
     {
         // Fingerprint/ALPN hardening and the measured handshake variant are applied here; the stored
         // profile stays as the user/provider defined it.
+        if(_d.AuthorizeProfile is {} authorize) { profile=await authorize(profile,ct).ConfigureAwait(false); }
         var tuned = await _d.Tuner.PrepareAsync(profile, ct).ConfigureAwait(false);
         // Server names (and Direct sites, when asked) are looked up with the chosen resolver: the fastest clean one of
         // this network (smart) or the user's own pick, instead of the system's.
@@ -1116,6 +1128,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
 
     private async Task DisconnectCoreAsync(CancellationToken ct)
     {
+        if(_d.BeforeBackendStop is {} protect) { await protect(ct).ConfigureAwait(false); }
         var connecting = Volatile.Read(ref _connectCts);
         connecting?.Cancel();
         _session?.Watchdog.Cancel();
@@ -1196,6 +1209,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
         await CloseHistoryAsync(session, outcome, error).ConfigureAwait(false);
         if (stopBackend)
         {
+            if(_d.BeforeBackendStop is {} protect) { await protect(CancellationToken.None).ConfigureAwait(false); }
             if (cancelled)
             {
                 await StopOrKillAsync(session.Backend).ConfigureAwait(false);
@@ -1559,7 +1573,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
             {
                 Cooldown(preferProfile.Id, settings.Smart.Failover.FailedNodeCooldown);
                 var excluded = CooledDown().Append(preferProfile.Id).ToHashSet(StringComparer.Ordinal);
-                foreach (var candidate in Rank(session.Pool, excluded, session.OwnedIds))
+                foreach (var candidate in Rank(session.Pool, excluded, session.OwnedIds).OrderByDescending(p=>session.PreferRelay && ConfigTraits.IsRelay(p)))
                 {
                     if (!_state.TryTransition(ConnectionState.SwitchingServer, "failover", out _))
                     {
@@ -1641,7 +1655,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
 
             // The last server first, then (smart) the best others; cooldowns do not apply while the network is out.
             var candidates = session.Smart
-                ? Rank(session.Pool, new HashSet<string>(StringComparer.Ordinal), session.OwnedIds).Take(3).Prepend(preferProfile).DistinctBy(p => p.Id).ToList()
+                ? Rank(session.Pool, new HashSet<string>(StringComparer.Ordinal), session.OwnedIds).OrderByDescending(p=>session.PreferRelay && ConfigTraits.IsRelay(p)).Take(3).Prepend(preferProfile).DistinctBy(p => p.Id).ToList()
                 : [preferProfile];
             foreach (var candidate in candidates)
             {
@@ -2062,6 +2076,7 @@ public sealed class ConnectionOrchestrator : IAsyncDisposable
         public IConnectionBackend Backend { get; } = backend;
         public IReadOnlyList<ProxyProfile> Pool { get; } = pool;
         public bool Smart { get; } = smart;
+        public bool PreferRelay { get; init; }
         public IReadOnlySet<string> OwnedIds { get; } = ownedIds;
         public CancellationTokenSource Watchdog { get; } = new();
         public Task? WatchdogTask { get; set; }

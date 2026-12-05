@@ -153,7 +153,7 @@ public static class Ui
         {
             Width = 44,
             Height = 44,
-            CornerRadius = new CornerRadius(22),
+            CornerRadius = new CornerRadius(10),
             Background = CardFill,
             BorderBrush = B(Border, 0.7),
             BorderThickness = new Thickness(1),
@@ -163,6 +163,7 @@ public static class Ui
             Content = Icon(glyph, 19, Text2, 1.8),
         };
         ToolTip.SetTip(b, tip);
+        Avalonia.Automation.AutomationProperties.SetName(b,tip);
         b.Click += (_, _) => onClick();
         return b;
     }
@@ -183,7 +184,7 @@ public static class Ui
             Background = B(TileBg),
             BorderBrush = B(Border),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(24),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(16, 11),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
@@ -220,7 +221,7 @@ public static class Ui
         return new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 18), Children = { top } };
     }
 
-    public static Border Card(Control child, Thickness? padding = null) => Clay(child, padding ?? new Thickness(22, 18), 22);
+    public static Border Card(Control child, Thickness? padding = null) => Clay(child, padding ?? new Thickness(22, 18), 20);
 
     /// <summary>A titled card holding settings rows.</summary>
     public static Border Section(string title, string? hint, params Control[] rows)
@@ -267,8 +268,8 @@ public static class Ui
             Content = text,
             Background = AccentGradient,
             Foreground = Brushes.White,
-            Padding = new Thickness(18, 8),
-            CornerRadius = new CornerRadius(20),
+            Padding = new Thickness(14, 7),
+            CornerRadius = new CornerRadius(10),
             FontWeight = FontWeight.SemiBold,
         };
         b.Click += (_, _) => onClick();
@@ -285,7 +286,7 @@ public static class Ui
             BorderThickness = new Thickness(1),
             Foreground = B(Text),
             Padding = new Thickness(14, 7),
-            CornerRadius = new CornerRadius(18),
+            CornerRadius = new CornerRadius(10),
         };
         b.Click += (_, _) => onClick();
         return b;
@@ -369,7 +370,7 @@ public static class Ui
                 {
                     Data = Geometry.Parse(data),
                     Stroke = B(color ?? Text),
-                    StrokeThickness = stroke,
+                    StrokeThickness = Math.Max(2.3, stroke),
                     StrokeLineCap = PenLineCap.Round,
                     StrokeJoin = PenLineJoin.Round,
                 },

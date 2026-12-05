@@ -19,8 +19,7 @@ internal static class AccountWindow
     public const int SubscriptionTab = 0;
     public const int MusicTab = 1;
 
-    private static Shell? _open;
-    private static TabControl? _tabs;
+
 
     /// <summary>Music and the subscription manager are for signed-in users only: signed out, this asks to sign in first.</summary>
     public static void Open(Window owner, IboxServices ibox, int tab = SubscriptionTab)
@@ -31,77 +30,19 @@ internal static class AccountWindow
             return;
         }
 
-        if (_open is not null)
-        {
-            _tabs!.SelectedIndex = tab;
-            _open.Activate();
-            return;
-        }
-
         if (owner is not Shell w) { return; }
-        var sub = new ContentControl();
-        var music = new ContentControl();
-        _tabs = new TabControl
-        {
-            Margin = new Thickness(12),
-            Items =
-            {
-                new TabItem { Header = "Subscription", Content = new ScrollViewer { Content = sub } },
-                new TabItem { Header = "Music", Content = music },
-            },
-            SelectedIndex = tab,
-        };
-
-        void RenderSub() => sub.Content = ibox.Account.SignedIn ? Subscription(w, ibox, RenderSub)
-            : SignIn(ibox.Account.Login, "Sign in with Telegram to see and manage your subscription here: usage, expiry, servers and renewals.", r =>
-            {
-                ibox.SignIn(r);
-                RenderSub();
-            }, null);
-
-        void RenderMusic() => music.Content = MusicPage(w, ibox, RenderMusic);
-
-        EventHandler<AccountView> updated = (_, _) => Dispatcher.UIThread.Post(RenderSub);
-        // Signed out (here, in Profiles, or by the server): music and the subscription manager close.
-        EventHandler signedOut = (_, _) => Dispatcher.UIThread.Post(() => { if (!ibox.SignedIn) { w.CloseDrawer(); } });
-        w.ShowDrawer("IBOX account", _tabs, () =>
-        {
-            ibox.Watcher.Updated -= updated;
-            ibox.SignInChanged -= signedOut;
-            _open = null;
-            _tabs = null;
-        });
-        ibox.Watcher.Updated += updated;
-        ibox.SignInChanged += signedOut;
-        if (ibox.Account.SignedIn)
-        {
-            ibox.Watcher.Start();
-        }
-
-        RenderSub();
-        RenderMusic();
-        _open = w;
+        var host=new ContentControl();
+        void Render() => host.Content = tab==MusicTab ? MusicPage(w,ibox,Render) : new ScrollViewer { Content=Subscription(w,ibox,Render),HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        EventHandler<AccountView> updated=(_,_)=>Dispatcher.UIThread.Post(Render);
+        EventHandler signedOut=(_,_)=>Dispatcher.UIThread.Post(()=>{ if(!ibox.SignedIn) { w.CloseDrawer(); } });
+        w.ShowDrawer(tab==MusicTab?"Music":"My subscription",host,()=>{ ibox.Watcher.Updated-=updated;ibox.SignInChanged-=signedOut; },width:tab==MusicTab?680:560);
+        ibox.Watcher.Updated+=updated;ibox.SignInChanged+=signedOut;Render();
     }
 
-    private static TextBlock W(TextBlock t)
-    {
-        t.TextWrapping = TextWrapping.Wrap;
-        return t;
-    }
-
-    private static StackPanel Col(params Control[] c)
-    {
-        var s = new StackPanel { Spacing = 6, Margin = new Thickness(16) };
-        s.Children.AddRange(c);
-        return s;
-    }
-
+    private static TextBlock W(TextBlock text) { text.TextWrapping=TextWrapping.Wrap; return text; }
+    private static StackPanel Col(params Control[] children) { var panel=new StackPanel { Spacing=6,Margin=new Thickness(16) };panel.Children.AddRange(children);return panel; }
     private static Shell? _signIn;
 
-    /// <summary>
-    /// The optional Telegram sign-in. On first run it says what signing in adds; "Not now" keeps IBOX fully usable
-    /// with subscriptions added the normal way. <paramref name="then"/> runs after a successful sign-in.
-    /// </summary>
     public static void ShowSignIn(Window owner, IboxServices ibox, bool firstRun, Action? then = null)
     {
         if (_signIn is not null)
@@ -136,6 +77,8 @@ internal static class AccountWindow
     {
         var state = W(Hint(string.Empty));
         CancellationTokenSource? cts = null;
+        bool running=false; LoginChallenge? challenge=null;
+        var reopen=Ghost("Open sign-in page again",()=> { if(challenge is {} link) { _=LinuxLinkLauncher.OpenAsync(link.Link); } }); reopen.IsEnabled=false;
         Button? button = null, viaBot = null;
         button = Primary("Sign in with Telegram", () => _ = Go(official: true));
         viaBot = Ghost("Use the IBOX bot instead", () => _ = Go(official: false));
@@ -143,26 +86,19 @@ internal static class AccountWindow
         // Official first: Telegram's own sign-in page in the browser. Falls back to the bot when the server has none.
         async Task Go(bool official)
         {
+            if(running) { return; } running=true;
             cts?.Cancel();
             cts?.Dispose();
             cts = new CancellationTokenSource();
             var ct = cts.Token;
-            button!.IsEnabled = viaBot!.IsEnabled = false;
+            button!.IsEnabled = viaBot!.IsEnabled = false; state.Text="Preparing Telegram sign-in…";
             try
             {
                 var device = IboxServices.DeviceName("Linux");
                 var c = (official ? await login.StartOfficialAsync(device, ct) : null) ?? await login.StartAsync(device, ct);
-                state.Text = c.Official
-                    ? $"Your browser opens Telegram's sign-in page. Sign in there, then come back: IBOX continues by itself.\nIf the browser did not open: {c.Link}"
-                    : $"Telegram opens with the IBOX bot. Check that it shows the code {c.Code}, then press Approve there.\nIf Telegram did not open: {c.Link}";
-                try
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("xdg-open", (c.TelegramLink ?? c.Link).AbsoluteUri) { UseShellExecute = false })?.Dispose();
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    // the link is on screen
-                }
+                challenge=c; reopen.IsEnabled=true;
+                state.Text=c.Official?"Approve the Telegram sign-in in your browser. IBOX will continue here automatically.":$"Approve code {c.Code} in Telegram. IBOX will continue here automatically.";
+                if(!await LinuxLinkLauncher.OpenAsync(c.TelegramLink??c.Link,c.TelegramLink is null?null:c.Link,ct)) { state.Text="Could not open Telegram or your browser. Use ‘Open sign-in page again’ after checking the default browser."; }
 
                 done(await login.WaitAsync(c, new Progress<string>(s =>
                 {
@@ -179,7 +115,7 @@ internal static class AccountWindow
             }
             finally
             {
-                button!.IsEnabled = viaBot!.IsEnabled = true;
+                running=false; button!.IsEnabled = viaBot!.IsEnabled = true;
             }
         }
 
@@ -192,7 +128,11 @@ internal static class AccountWindow
             col.Children.Add(extra);
         }
 
+        col.Children.Add(reopen);
         col.DetachedFromVisualTree += (_, _) => { cts?.Cancel(); cts?.Dispose(); cts = null; };
+        EventHandler<TelegramSignInState> progress=(_,update)=> { if(running && update.Stage==TelegramSignInStage.Retrying) { Dispatcher.UIThread.Post(()=>state.Text="Connection interrupted. Retrying this sign-in request…"); } };
+        col.AttachedToVisualTree+=(_,_)=>login.StateChanged+=progress;
+        col.DetachedFromVisualTree+=(_,_)=>login.StateChanged-=progress;
         if (autoStart) { col.AttachedToVisualTree += async (_,_) => { if (cts is null) { await Go(true); } }; }
         return col;
     }

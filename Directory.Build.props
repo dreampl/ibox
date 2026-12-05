@@ -6,7 +6,8 @@
     <ProductName>JackiVpn</ProductName>
     <ProductDisplayName>Jacki VPN</ProductDisplayName>
     <ProductCompany>Jacki</ProductCompany>
-    <Version>2.3.7</Version>
+    <Version>2.3.10</Version>
+    <AndroidMinimumVersionCode>20312</AndroidMinimumVersionCode>
     <Company>$(ProductCompany)</Company>
     <Product>$(ProductDisplayName)</Product>
     <Copyright>Copyright © $(ProductCompany)</Copyright>

@@ -34,6 +34,7 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="SyncDeviceFirewall" />
+      <ComponentRef Id="LoginReturnProtocol" />
     </Feature>
 
     <!-- Sync device: the app answers scans from the user's own devices on the same LAN. Windows marks most new Wi-Fi
@@ -42,6 +43,12 @@
     <Component Id="SyncDeviceFirewall" Directory="INSTALLFOLDER">
       <RegistryValue Root="HKLM" Key="SOFTWARE\JackiVpn\Installer" Name="SyncDeviceFirewall" Type="integer" Value="1" KeyPath="yes" />
       <fw:FirewallException Id="SyncDeviceTcp" Name="IBOX Sync device" Program="[INSTALLFOLDER]IBOX.exe" Port="50456" Protocol="tcp" Scope="localSubnet" Profile="all" />
+    </Component>
+
+    <Component Id="LoginReturnProtocol" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\ibox" Type="string" Value="URL:IBOX" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\ibox" Name="URL Protocol" Type="string" Value="" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\ibox\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]IBOX.exe&quot; &quot;%1&quot;" />
     </Component>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">

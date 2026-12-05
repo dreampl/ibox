@@ -8,6 +8,30 @@ namespace JackiVpn.Mobile.Controls;
 /// </summary>
 public static class Motion
 {
+    public static bool AnimationFreeBuild =>
+#if IBOX_ANIMATION_FREE
+        true;
+#else
+        false;
+#endif
+    public static bool Enhanced { get; private set; }
+    private static bool _userReduced;
+    public static string Profile => Enhanced ? "enhanced" : "lightweight";
+    public static string DefaultProfile =>
+#if IBOX_ENHANCED
+        "enhanced";
+#else
+        "lightweight";
+#endif
+    public static void Configure(Domain.Settings.UiSettings settings)
+    {
+#if IBOX_ENHANCED
+        Enhanced = (settings.MobileVisualProfile ?? DefaultProfile) == "enhanced";
+#else
+        Enhanced = !AnimationFreeBuild && (settings.MobileVisualProfile ?? DefaultProfile) == "enhanced";
+#endif
+        _userReduced = settings.ReduceMotion;
+    }
     /// <summary>A soft spring with a little overshoot (Easing.SpringOut is too bouncy for UI chrome).</summary>
     public static readonly Easing Spring = Easing.CubicOut;
 
@@ -19,6 +43,7 @@ public static class Motion
     {
         get
         {
+            if (AnimationFreeBuild || _userReduced) { return true; }
             // Read on every animation call; the system setting is a JNI round trip, so keep it for 2 s.
             var now = Environment.TickCount64;
             if (now - _reducedAt < 2000)
@@ -49,11 +74,25 @@ public static class Motion
 
     public static uint Ms(uint ms) => Reduced ? 0u : ms;
 
+    internal static void ResetPageTransition(View view)
+    {
+        if(view.Handler?.PlatformView is not global::Android.Views.View native)return;
+        native.Animate()?.Cancel();native.Alpha=1;native.TranslationX=0;native.TranslationY=0;
+    }
+
+    internal static void RevealPage(View view,int direction)
+    {
+        if(Reduced || !Enhanced || view.Handler?.PlatformView is not global::Android.Views.View native)return;
+        var density=native.Resources?.DisplayMetrics?.Density??1;
+        native.Alpha=.45f;native.TranslationX=direction*10*density;
+        native.Animate()?.Alpha(1)?.TranslationX(0)?.SetDuration(190)?.SetInterpolator(new global::Android.Views.Animations.DecelerateInterpolator())?.Start();
+    }
+
     /// <summary>Fade + rise into place (page and card entrances).</summary>
     public static Task EnterAsync(VisualElement element, uint delay = 0, double rise = 18)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (Reduced)
+        if (Reduced || !Enhanced)
         {
             element.Opacity = 1;
             element.TranslationY = 0;
@@ -139,9 +178,8 @@ public static class Motion
             return;
         }
 
-        element.Opacity = 1;
-        element.TranslationY = 0;
-        element.Scale = 1;
+        if (Enhanced) { _ = EnterAsync(element, rise: 8); }
+        else { element.Opacity = 1; element.TranslationY = 0; element.Scale = 1; }
     }
 
     // ------------------------------------------------------------------ attached: Press

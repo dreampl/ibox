@@ -32,13 +32,11 @@ public sealed class LinuxServices : IAsyncDisposable
         RunningUnderSudo = sudoUser is { Length: > 0 } && Environment.UserName == "root";
         var home = RunningUnderSudo ? Path.Combine("/home", sudoUser!) : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         DataDir = Path.Combine(home, ".local", "share", "jackivpn");
-#if DEBUG
         // Test copies keep their data apart from the real one.
         if (Environment.GetEnvironmentVariable("JACKIVPN_DATA_ROOT") is { Length: > 0 } root)
         {
-            DataDir = root;
+            DataDir = Path.GetFullPath(root);
         }
-#endif
         foreach (var dir in new[] { DataDir, LogsDir, Path.Combine(DataDir, "state"), Path.Combine(DataDir, "rulesets"), Path.Combine(DataDir, "run") })
         {
             Directory.CreateDirectory(dir);
@@ -56,6 +54,8 @@ public sealed class LinuxServices : IAsyncDisposable
         Subscriptions = new SqliteSubscriptionRepository(database, protector);
         var healthHistory = new SqliteHealthHistoryRepository(database);
         Settings = new SettingsStore(new SqliteSettingsRepository(database), _loggerFactory.CreateLogger("JackiVpn.Settings"));
+        var updatesLog = _loggerFactory.CreateLogger("IBOX.Updates");
+        Updates = new(new Infrastructure.Updates.AppUpdateService(updatesLog), () => Settings.Current.Updates, typeof(LinuxServices).Assembly.GetName().Version ?? new Version(0,0,0), LinuxUpdateSession.Platform(AppContext.BaseDirectory,File.Exists("/var/lib/dpkg/info/jackivpn.list")), null, updatesLog);
         Func<AppSettings> settings = () => Settings.Current;
         Accounts = new Application.Accounts.LocalAccountService(Path.Combine(DataDir, "profiles"), protector, Settings, _loggerFactory.CreateLogger("JackiVpn.Profiles"));
         DualVpn = new Application.Workplace.SecondVpnService(Settings, Profiles, protector, OperatingSystem.IsLinux() ? new LinuxIpsec() : null, _loggerFactory.CreateLogger("JackiVpn.DualVpn"));
@@ -105,6 +105,8 @@ public sealed class LinuxServices : IAsyncDisposable
             BestDns = () => DnsFinder.BestForNetwork(),
             Traffic = () => Traffic?.CurrentPolicy(),
             DualOnlyTraffic = () => Traffic?.CurrentPolicy(dualOnly: true),
+            AuthorizeProfile = SubscriptionService.AuthorizeConnectionAsync,
+            BeforeBackendStop = ct=>ClaudeGuard?.BlockBeforeStopAsync(ct)??Task.CompletedTask,
             BeforeMainConnect = ct => DualVpn.PrepareMainAsync(ct),
             Limits = () => Traffic?.CurrentLimits() ?? Domain.Usage.TrafficLimits.None,
             Rescue = Rescue,
@@ -155,6 +157,32 @@ public sealed class LinuxServices : IAsyncDisposable
                 CountryOf = fp => Insights.Get(fp)?.Exit?.CountryCode,
                 DnsFinder = DnsFinder,
                 SpeedTest = SpeedTest,
+                Subscriptions = Subscriptions,
+                SubscriptionService = SubscriptionService,
+                ProfileService = ProfileService,
+                SetDualVpn = (on, token) => DualVpn.SetEnabledAsync(on, token),
+                SetTraffic = mode =>
+                {
+                    if (!Enum.TryParse<Domain.Usage.TrafficMode>(mode, true, out var selected) || !Enum.IsDefined(selected)) { return "Unknown traffic mode."; }
+                    Settings.Update(x => x with { Traffic = x.Traffic with { Mode = selected } });
+                    return null;
+                },
+                Eco = () =>
+                {
+                    var today = UsageBook.DayTotals(DateOnly.FromDateTime(DateTime.Now));
+                    var dual = Settings.Current.DualVpn;
+                    var facts = Workplace.Facts;
+                    return new Domain.Agent.AgentEco
+                    {
+                        Status = new() { State = string.Empty },
+                        TrafficMode = Traffic.Mode.ToString().ToLowerInvariant(),
+                        UsedTodayBytes = today.Length > 1 ? today[0] + today[1] : 0,
+                        DualVpnName = dual.IsConfigured ? dual.Name : null,
+                        DualVpnOn = dual.Enabled && dual.IsConfigured,
+                        DualVpnText = dual.IsConfigured ? DualVpn.Describe(Orchestrator.Status.State) : null,
+                        Network = facts.Ssid ?? facts.AdDomain ?? facts.DnsSuffix,
+                    };
+                },
                 Logger = _loggerFactory.CreateLogger("JackiVpn.Agent"),
             }),
             () => Settings.Current.Agent,
@@ -172,10 +200,15 @@ public sealed class LinuxServices : IAsyncDisposable
                 () => Settings.Current,
                 privacyLog));
         Settings.Changed += (_, _) => Privacy.OnSettingsChanged();
+        ClaudeGuard=new Application.Privacy.ClaudeNetworkGuard(Settings,()=>Orchestrator.State,new LinuxClaudeGuard());ClaudeGuard.Start();
+        Orchestrator.StatusChanged+=(_,status)=>ClaudeGuard.Observe(status.State);
+        UpdateSession = new(Updates,DataDir,()=>Orchestrator.DisconnectAsync(),LinuxUpdateSession.InstallDebAsync);
     }
 
     /// <summary>Time zone matching and the "already on our servers through another app / the router" check.</summary>
     public Application.Privacy.PrivacyFeatures Privacy { get; }
+
+    public Application.Privacy.ClaudeNetworkGuard ClaudeGuard { get; }
 
     public Application.Workplace.WorkplaceService Workplace { get; }
 
@@ -253,13 +286,12 @@ public sealed class LinuxServices : IAsyncDisposable
 
     public ConnectionOrchestrator Orchestrator { get; }
 
+    public LinuxUpdateSession UpdateSession { get; private set; } = null!;
     public Infrastructure.Updates.UpdateMonitor Updates { get; private set; } = null!;
 
     public async Task InitializeAsync(CancellationToken ct)
     {
         await Settings.LoadAsync(ct).ConfigureAwait(false);
-        var updatesLog = _loggerFactory.CreateLogger("IBOX.Updates");
-        Updates = new(new Infrastructure.Updates.AppUpdateService(updatesLog), () => Settings.Current.Updates, typeof(LinuxServices).Assembly.GetName().Version ?? new Version(0,0,0), File.Exists("/var/lib/dpkg/info/jackivpn.list") ? "linux" : "linux-tar", null, updatesLog);
         await Accounts.InitializeAsync(ct).ConfigureAwait(false);
         if (Settings.Current.Routing is { Rules.Count: 0, Preset: Domain.Routing.RoutingPreset.Rule or Domain.Routing.RoutingPreset.IranFriendly } routing)
         {
@@ -332,10 +364,12 @@ public sealed class LinuxServices : IAsyncDisposable
         await Accounts.SaveActiveAsync(CancellationToken.None).ConfigureAwait(false);
         await Agent.DisposeAsync().ConfigureAwait(false);
         Ibox.Dispose();
+        UpdateSession?.Pause();
         Updates?.Service.Dispose();
         await RoutingEditor.DisposeAsync().ConfigureAwait(false);
         await Usage.DisposeAsync().ConfigureAwait(false);
         await Orchestrator.DisposeAsync().ConfigureAwait(false);
+        ClaudeGuard.Dispose();
         _loggerFactory.Dispose();
         if (RunningUnderSudo && Environment.GetEnvironmentVariable("SUDO_UID") is { } uid && Environment.GetEnvironmentVariable("SUDO_GID") is { } gid)
         {

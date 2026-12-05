@@ -39,6 +39,7 @@
 	<!-- Optional game detection (usage access is granted by the user in Android settings). -->
 	<!-- Per-app VPN: list launchable apps only (no QUERY_ALL_PACKAGES). -->
 	<queries>
+        <package android:name="com.anthropic.claude" />
 		<intent>
 			<action android:name="android.intent.action.VIEW" />
 			<data android:scheme="tg" />

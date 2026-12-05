@@ -101,7 +101,7 @@ public sealed class TelegramLogin
     {
         Report(TelegramSignInStage.Preparing);
         var verifier = NewVerifier();
-        var r = await _http.PostAsync(_prefix + "login/start", new { vh = Hash(verifier), dev = deviceName }, ct: ct).ConfigureAwait(false);
+        var r = await StartRequestAsync("login/start", verifier, deviceName, ct).ConfigureAwait(false);
         if (!r.Ok || r.Body is null)
         {
             throw new LoginFailedException(r.Error);
@@ -128,7 +128,7 @@ public sealed class TelegramLogin
     {
         Report(TelegramSignInStage.Preparing);
         var verifier = NewVerifier();
-        var r = await _http.PostAsync(_prefix + "oidc/start", new { vh = Hash(verifier), dev = deviceName }, ct: ct).ConfigureAwait(false);
+        var r = await StartRequestAsync("oidc/start", verifier, deviceName, ct).ConfigureAwait(false);
         if (r.Status is HttpStatusCode.NotFound || r.Body?["fallback"]?.GetValue<bool>() == true)
         {
             return null;
@@ -148,6 +148,24 @@ public sealed class TelegramLogin
         Report(TelegramSignInStage.OpeningBrowser);
         return new LoginChallenge(Nonce(r.Body), string.Empty, url, null,
             TimeSpan.FromSeconds(r.Body["ttl"]?.GetValue<int>() ?? 600), verifier, Official: true);
+    }
+
+    private async Task<ApiResult> StartRequestAsync(string path, string verifier, string device, CancellationToken ct)
+    {
+        for (var attempt=0; ; attempt++)
+        {
+            try
+            {
+                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                var response=await _http.PostAsync(_prefix+path,new { vh=Hash(verifier),dev=device,return_uri=LoginReturn.Callback },ct:timeout.Token).ConfigureAwait(false);
+                if (attempt>=2 || !((int)response.Status is 408 or 429 or 500 or 502 or 503 or 504 || response.Ok && response.Body is null)) { return response; }
+            }
+            catch(ServiceUnreachableException) when(attempt<2) { ct.ThrowIfCancellationRequested(); }
+            catch(OperationCanceledException) when(!ct.IsCancellationRequested && attempt<2) { }
+            catch(OperationCanceledException) when(!ct.IsCancellationRequested) { throw new ServiceUnreachableException("Telegram sign-in could not reach the server. Your connection may be interrupted; retry when it is available."); }
+            Report(TelegramSignInStage.Retrying);
+            await Task.Delay(TimeSpan.FromSeconds(attempt+1),ct).ConfigureAwait(false);
+        }
     }
 
     private static string Nonce(JsonObject body) => body["nonce"]?.ToString() is { Length: > 0 } nonce

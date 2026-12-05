@@ -23,16 +23,8 @@ public static class DualVpnDialog
     public static async Task<bool> EditAsync(Shell shell, SecondVpnService service, IReadOnlyList<ProxyProfile> servers)
     {
         var current = service.Current;
-        var dialog = new Window
-        {
-            Title = "Dual VPN",
-            Width = 540,
-            SizeToContent = SizeToContent.Height,
-            MaxHeight = 820,
-            CanResize = false,
-            Background = B(CardBg),
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
+        var dialog = shell;
+        var finished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var name = new TextBox { Text = current.Name };
         var kind = new ComboBox { ItemsSource = Kinds, SelectedIndex = (int)current.Kind, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -182,7 +174,7 @@ public static class DualVpnDialog
             }
 
             ok = true;
-            dialog.Close();
+            shell.CloseDrawer();
         }
 
         var buttons = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 8, 0, 0) };
@@ -193,18 +185,18 @@ public static class DualVpnDialog
             {
                 await service.RemoveAsync(shell.Lifetime.Token);
                 ok = true;
-                dialog.Close();
+                shell.CloseDrawer();
             }
 
             DockPanel.SetDock(remove, Dock.Left);
             buttons.Children.Add(remove);
         }
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ghost("Cancel", () => dialog.Close()), saveButton } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Ghost("Cancel", () => shell.CloseDrawer()), saveButton } };
         DockPanel.SetDock(right, Dock.Right);
         buttons.Children.Add(right);
 
-        dialog.Content = new ScrollViewer
+        var content = new ScrollViewer
         {
             Content = new StackPanel
             {
@@ -226,8 +218,8 @@ public static class DualVpnDialog
                 },
             },
         };
-        await dialog.ShowDialog(shell);
-        return ok;
+        shell.ShowDialog("Dual VPN",content,()=>finished.TrySetResult(ok));
+        return await finished.Task;
     }
 
     private static TextBlock Label(string text)

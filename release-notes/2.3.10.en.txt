@@ -1,0 +1,46 @@
+IBOX 2.3.10
+
+🔌 Clear connection progress
+
+- Smart selection replaces the timer with “Finding the best server”.
+- Once a server is selected, the headline changes to “Connecting”; the session timer appears only after a successful connection.
+- Reconnection, server switching, cancellation and failure have distinct states. A previous session’s timer no longer replaces progress feedback.
+- Android VPN service teardown and startup are coordinated so an old service cannot close the next session’s tunnel.
+
+✨ A connection button that reflects progress
+
+- In Enhanced, a moving particle sphere replaces the power icon while waiting.
+- On success, those particles assemble smoothly into a check mark.
+- Continuous rendering stops once the check is complete. Leaving the page or backgrounding the app also stops unnecessary movement.
+- The animation-free edition displays the same states and symbols as still graphics.
+
+🎨 More consistent appearance and motion
+
+- Enhanced page changes use a brief fade and horizontal movement without making subsequent taps wait.
+- Light-theme text, bottom navigation, drawers and the native status area use matching colors.
+- Settings categories have comfortable touch heights. Appearance and language have separate headings and selections in setup.
+- Link entry uses a consistent form, with actions kept accessible above the keyboard.
+- Short screens with large text use one scroll area to keep the power button and information accessible. The regular Home layout remains scroll-free.
+
+⚡ Less unnecessary work
+
+- Main pages remain prepared rather than being reconstructed on each menu change.
+- Button and globe effects settle after their response; the Home clock stops updating in the background.
+- Separate animation-free and Enhanced editions suit different device capabilities.
+- Home provides a data-saving shortcut that pauses automatic subscription refreshes and limits recognized unnecessary downloads within the app’s control.
+
+🧭 Simpler management
+
+- Home retains country selection and prioritizes relays for the selected country, with clearer country labels.
+- Device and family management uses compact rows with tap, hold and swipe actions.
+- New phone sessions use the manufacturer and model as the device name.
+- First-run setup appears before Home, and invalid config input cannot advance to the success step.
+
+🎵 Music stays with you
+
+- Closing the music page preserves active playback.
+- Once playback stops, a hidden page is released after one minute. “Close completely” releases it immediately.
+- Usage management prevents duplicate page opens, allowing a single Back action to return.
+
+Windows/Linux: compact two-line server cards preserve space for latency and connection controls.
+Android: version code 20312, Android 10+. Same-version 2.3.10 and earlier 2.3.11 test clients require manual installation over the existing app; do not clear data. The temporary Telegram login tunnel is not enabled.

@@ -57,4 +57,12 @@ public class AgentTests
     [Fact]
     public void Every_changing_method_is_a_known_method() =>
         AgentMethods.Changing.Should().BeSubsetOf(AgentMethods.All);
+
+    [Fact]
+    public void Library_writes_require_change_permission_but_listing_is_read_only()
+    {
+        AgentMethods.Changing.Should().Contain([AgentMethods.AddSubscription, AgentMethods.RefreshSubscription, AgentMethods.RemoveSubscription, AgentMethods.ImportProfiles]);
+        AgentMethods.All.Should().Contain(AgentMethods.ListSubscriptions);
+        AgentMethods.Changing.Should().NotContain(AgentMethods.ListSubscriptions);
+    }
 }

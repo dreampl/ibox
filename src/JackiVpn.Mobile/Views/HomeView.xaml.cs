@@ -6,11 +6,6 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace JackiVpn.Mobile.Views;
 
-/// <summary>
-/// Home: timer and exit IP above a power button that carries the state (ripples while connecting, a luminous core
-/// once connected, magenta for gaming and sky blue for streaming), and one compact card with location and live
-/// numbers — everything at a glance without scrolling.
-/// </summary>
 public partial class HomeView : ContentView
 {
     private readonly HomeViewModel _vm;
@@ -25,8 +20,18 @@ public partial class HomeView : ContentView
     {
         InitializeComponent();
         BindingContext = _vm = vm;
+        DownloadValue.HorizontalTextAlignment=UploadValue.HorizontalTextAlignment=L.IsPersian?TextAlignment.End:TextAlignment.Start;
         vm.ServerPickerRequested = ShowServerPickerAsync;
         Power.Tapped += OnPowerTapped;
+        HoldGesture.Attach(InfoCard,ShowDetailsAsync);
+        SemanticProperties.SetDescription(EcoButton,L.IsPersian?"حالت کم‌مصرف؛ برای توضیح نگه دار":"Data saver; hold for details");
+        HoldGesture.Attach(EcoButton,()=>Shell.Current.DisplayAlertAsync(L.IsPersian?"کم‌مصرف":"Data saver",L.IsPersian?"در زمان اتصال، مقصدهای شناخته‌شدهٔ دانلود بروزرسانی و همگام‌سازی از VPN مسدود می‌شوند. بروزرسانی خودکار اشتراک‌های IBOX هم مکث می‌کند. مدیریت ترافیک خارج از VPN در تنظیمات صرفه‌جویی دادهٔ اندروید انجام می‌شود.":"While connected, known update and cloud-sync download destinations are blocked through the VPN. IBOX pauses automatic subscription refresh. Android Data Saver manages traffic outside the VPN.",L.IsPersian?"متوجه شدم":"Got it"));
+        SizeChanged+=(_,_)=>RenderCountries();
+        HeroCard.SizeChanged+=(_,_)=>FitHome();
+        Power.SizeChanged+=(_,_)=>PositionGlobe();
+        Hero.SizeChanged+=(_,_)=>PositionGlobe();
+        SemanticProperties.SetHint(InfoCard,L.IsPersian?"برای جزئیات کامل نگه دارید":"Hold for full server details");
+
 #if ANDROID
         // Equal-width digits: the centred timer must not wobble sideways as the seconds change.
         BigText.HandlerChanged += (_, _) =>
@@ -44,17 +49,145 @@ public partial class HomeView : ContentView
             RefreshAvatar();
             AttachDeviceControl();
             vm.PropertyChanged += OnChanged;
+            vm.CountriesChanged+=OnCountriesChanged;
             _wasConnected = vm.IsConnected;
             _hadActivity = vm.HasActivity;
             Apply(animate: false);
+            RenderCountries();
         };
         Unloaded += (_, _) =>
         {
             _viewLoaded = false;
             vm.PropertyChanged -= OnChanged;
+            vm.CountriesChanged-=OnCountriesChanged;
             if (Services.MobileServices.Instance is { } s) { s.Ibox.AvatarChanged -= OnAvatarChanged; s.Ibox.ControlAttached -= OnControlAttached; }
             if (_deviceControl is not null) { _deviceControl.Changed -= OnDevicesChanged; _deviceControl = null; }
         };
+    }
+
+    public void SetActive(bool active) { Power.SetActive(active);Globe.SetActive(active);_vm.SetVisible(active); }
+    private ScrollView? _accessibleScroll;
+    private bool _scrolling;
+    private static double FontScale=>global::Android.App.Application.Context.Resources?.Configuration?.FontScale??1;
+    private void FitHome()
+    {
+        var scroll=Height is >0 and <740 && FontScale>1.15;
+        if(scroll!=_scrolling)
+        {
+            _scrolling=scroll;
+            if(scroll)
+            {
+                _accessibleScroll??=new ScrollView {VerticalScrollBarVisibility=ScrollBarVisibility.Never};
+                _accessibleScroll.Scrolled-=OnHomeScrolled;_accessibleScroll.Scrolled+=OnHomeScrolled;
+                HomeRoot.Children.Remove(HomeLayout);_accessibleScroll.Content=HomeLayout;HomeRoot.Children.Add(_accessibleScroll);
+            }
+            else if(_accessibleScroll is not null)
+            {
+                _accessibleScroll.Content=null;HomeRoot.Children.Remove(_accessibleScroll);HomeRoot.Children.Add(HomeLayout);
+            }
+        }
+        HeroCard.MinimumHeightRequest=scroll?300:0;
+        var shortScreen=Height>0 && Height<740;
+        var compact=Height>0 && Height<620;
+        HeroCard.Padding=compact?0:12;
+        HomeLayout.Padding=new Thickness(22,8,22,compact?96:108);
+        LocationPicker.Padding=compact?new Thickness(4,0):new Thickness(4,6);
+        TransferCard.Padding=compact?new Thickness(12,8):new Thickness(14,10);
+        InfoCard.Padding=compact?new Thickness(12,8):new Thickness(16,12);
+        StatusLine.FontSize=compact?12:14;
+        StatusIcon.IsVisible=!compact && !_vm.IsBusy;
+        StatusLine.IsVisible=!_vm.IsBusy;
+        Hero.Spacing=shortScreen?4:8;
+        var statusText=_vm.IsBusy || _vm.State==Domain.Connection.ConnectionState.Faulted;
+        BigText.FontSize=statusText?(compact?20:24):compact?26:shortScreen?34:39;
+        BigText.FlowDirection=statusText?L.Flow:FlowDirection.LeftToRight;
+        HomeLayout.RowSpacing=shortScreen?8:12;
+        if(HeroCard.Height<=0 || HeroCard.Width<=0) {return;}
+        var children=Hero.Children.OfType<View>().Where(v=>v.IsVisible).ToArray();
+        var width=Math.Max(1,HeroCard.Width-HeroCard.Padding.HorizontalThickness);
+        var occupied=children.Where(v=>v!=Power).Sum(v=>((IView)v).Measure(width,double.PositiveInfinity).Height);
+        var available=HeroCard.Height-HeroCard.Padding.VerticalThickness-occupied-(children.Length-1)*Hero.Spacing-Power.Margin.VerticalThickness-4;
+        var size=Math.Clamp(available,64,216);
+        if(Math.Abs(Power.HeightRequest-size)>.5) {Power.WidthRequest=Power.HeightRequest=size;}
+    }
+    private void OnHomeScrolled(object? sender,ScrolledEventArgs e)=>PositionGlobe();
+    private void PositionGlobe()
+    {
+        double x=Power.Width/2,y=Power.Height/2;
+        for(Element? node=Power;node is VisualElement view && node!=this;node=node.Parent) {x+=view.X;y+=view.Y;if(view is ScrollView scroll){x-=scroll.ScrollX;y-=scroll.ScrollY;}}
+        Globe.SetCenter(new Point(x,y));
+    }
+    private void UpdateEco()
+    {
+        EcoButton.BackgroundColor=Rtl.Res(_vm.EcoOn?"PrimarySoft":"Surface2");
+        EcoIcon.Color=Rtl.Res(_vm.EcoOn?"Success":"Text2");
+    }
+    public async Task EnterSectionsAsync()
+    {
+        if(Motion.Reduced)return;
+        foreach(var view in new VisualElement[]{HomeHeader,Hero,TransferCard,InfoCard}) {view.Opacity=0;}
+        await Task.WhenAll(Motion.EnterAsync(HomeHeader,rise:-8),Motion.EnterAsync(Hero,70,8),Motion.EnterAsync(TransferCard,140,10),Motion.EnterAsync(InfoCard,210,14));
+    }
+    private async void OnLocationTapped(object? sender,TappedEventArgs e)
+    {
+        try
+        {
+        if(_vm.Countries.Count>1)
+        {
+            var choices=_vm.Countries.Select(c=>(c.Code,c.Label,"globe",false)).ToArray();
+            var selected=await Sheets.ActionsAsync(_vm.CountryPrompt,choices);
+            if(selected is not null && _vm.Countries.Any(c=>c.Code==selected)) {await _vm.ConnectCountryAsync(selected);}
+        }
+        else {await ShowServerPickerAsync();}
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException) {_vm.ReportUnexpected(ex);}
+    }
+    public Task AppearAsync() => _vm.RefreshCountriesAsync();
+    private void OnCountriesChanged(object? sender,EventArgs e)=>MainThread.BeginInvokeOnMainThread(RenderCountries);
+    private void RenderCountries()
+    {
+        CountryChoices.IsVisible=_vm.HasCountryChoices;
+        LocationPicker.IsVisible=!_vm.HasCountryChoices;
+        if(!_vm.HasCountryChoices) {_countrySignature=null;CountryChoices.Children.Clear();CountryChoices.ColumnDefinitions.Clear();FitHome();return;}
+        var slots=Width<380 || FontScale>1.15?3:4;
+        var signature=string.Join("|",_vm.Countries.Select(c=>c.Code+":"+c.Name))+":"+_vm.SelectedCountry+":"+_vm.IsBusy+":"+slots;
+        if(signature==_countrySignature) return;
+        _countrySignature=signature;
+        CountryChoices.Children.Clear();CountryChoices.ColumnDefinitions.Clear();
+        SemanticProperties.SetDescription(CountryChoices,_vm.CountryPrompt);
+        void Add(string text,string description,bool selected,Func<Task> action)
+        {
+            var column=CountryChoices.ColumnDefinitions.Count;
+            CountryChoices.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            var split=text.IndexOf(' ');var title=split>0?text[..split]+"\n"+text[(split+1)..]:text;
+            var label=new Label {Text=title,FontSize=11,MaxLines=3,LineBreakMode=LineBreakMode.WordWrap,HorizontalTextAlignment=TextAlignment.Center,VerticalOptions=LayoutOptions.Center,FontFamily="OpenSansSemibold",TextColor=Rtl.Res(selected?"Primary2":"Text2")};
+            var chip=new Border {Content=label,HeightRequest=FontScale>1.15?68:58,Padding=new Thickness(4,2),StrokeShape=new RoundRectangle {CornerRadius=12},BackgroundColor=Rtl.Res(selected?"PrimarySoft":"Surface2"),Stroke=Rtl.Res(selected?"Primary2":"Stroke"),StrokeThickness=selected?1.5:0,IsEnabled=!_vm.IsBusy};
+            SemanticProperties.SetDescription(chip,description);
+            var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>{try {await action();}catch(Exception ex) when(ex is not OutOfMemoryException) {_vm.ReportUnexpected(ex);}};
+            chip.GestureRecognizers.Add(tap);Grid.SetColumn(chip,column);CountryChoices.Children.Add(chip);
+        }
+        Add(L.IsPersian?"⚡ هوشمند":"⚡ Auto",L.Get("Home_Smart"),_vm.SelectedCountry is null && _vm.SmartMode,()=>_vm.ConnectSmartAsync());
+        var more=_vm.Countries.Count>slots-1;
+        foreach(var country in _vm.Countries.Take(more?slots-2:slots-1))
+            Add(country.Label,country.Name,_vm.SelectedCountry==country.Code,()=>_vm.ConnectCountryAsync(country.Code));
+        if(more) Add(L.IsPersian?"بیشتر…":"More…",_vm.CountryPrompt,false,()=>ShowCountryPickerAsync());
+        FitHome();
+    }
+    private string? _countrySignature;
+    private async Task ShowCountryPickerAsync()
+    {
+        var choices=_vm.Countries.Select(c=>(c.Code,c.Label,"globe",false)).ToArray();
+        var selected=await Sheets.ActionsAsync(_vm.CountryPrompt,choices);
+        if(selected is not null) await _vm.ConnectCountryAsync(selected);
+    }
+
+    private async Task ShowDetailsAsync()
+    {
+        if(FocusOverlay.Current is not { IsOpen:false } overlay) { return; }
+        CardContents.Children.Remove(InfoDetails);InfoDetails.IsVisible=true;InfoDetails.BindingContext=_vm;
+        var scroll=new ScrollView { Content=InfoDetails, MaximumHeightRequest=Math.Max(220,Height*.65) };
+        try { await overlay.ShowAsync(scroll); }
+        finally { scroll.Content=null;InfoDetails.IsVisible=false;CardContents.Children.Add(InfoDetails); }
     }
 
     private void OnControlAttached(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(AttachDeviceControl);
@@ -101,18 +234,25 @@ public partial class HomeView : ContentView
     {
         try
         {
+            if (!_vm.IsConnected && !_vm.IsBusy) { Globe.SetState(PowerVisual.Busy, null); }
             await _vm.ToggleCommand.ExecuteAsync(null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _vm.ReportUnexpected(ex);
         }
+        finally { Globe.SetState(_vm.PowerVisual, _vm.IsConnected ? _vm.CountryCode : null); }
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
+            case nameof(HomeViewModel.BigText): FitHome();break;
+            case nameof(HomeViewModel.EcoOn): UpdateEco();break;
+            case nameof(HomeViewModel.CountryCode) or nameof(HomeViewModel.IsConnected):
+                Globe.SetState(_vm.PowerVisual,_vm.IsConnected?_vm.CountryCode:null); break;
+            case nameof(HomeViewModel.IsBusy) or nameof(HomeViewModel.SelectedCountry): RenderCountries(); break;
             case nameof(HomeViewModel.PowerVisual) or nameof(HomeViewModel.AccentGradient):
                 Apply(animate: true);
                 break;
@@ -147,6 +287,8 @@ public partial class HomeView : ContentView
 
     private void Apply(bool animate)
     {
+        UpdateEco();
+        Globe.SetState(_vm.PowerVisual,_vm.IsConnected?_vm.CountryCode:null);
         var look = (_vm.PowerVisual, _vm.AccentGradient);
         if (animate && look == _look)
         {
@@ -157,19 +299,11 @@ public partial class HomeView : ContentView
         var accent = _vm.AccentColor;
         Power.SetState(_vm.PowerVisual, _vm.AccentGradient, accent, animate);
         Pages.MainNav.Current?.SetPower(_vm.PowerVisual, _vm.AccentGradient, accent);
-        var tint = _vm.IsConnected ? accent : Color.FromArgb("#5B6CFF");
-        HorizonRim.Stroke = new SolidColorBrush(tint.WithAlpha(0.35f));
-        Horizon.Fill = new RadialGradientBrush(new GradientStopCollection
-        {
-            new(Colors.Transparent, 0.62f),
-            new(tint.WithAlpha(_vm.IsConnected ? 0.26f : 0.18f), 0.71f),
-            new(tint.WithAlpha(0.06f), 0.78f),
-            new(Colors.Transparent, 0.9f),
-        }, new Point(0.5, 1), 0.75);
         ActivityTag.Stroke = new SolidColorBrush(accent.WithAlpha(0.6f));
         ActivityIcon.Color = accent;
         ActivityLabel.TextColor = accent;
-        StatusIcon.Color = accent;
+        StatusIcon.Color = Rtl.Res("Primary2");
+        StatusIcon.Name=_vm.IsConnected?"check":"shield";
 
         var connected = _vm.IsConnected;
         if (animate && !Motion.Reduced)

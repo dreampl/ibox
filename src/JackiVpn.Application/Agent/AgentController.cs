@@ -35,6 +35,9 @@ public sealed record AgentDependencies
 
     /// <summary>news.read: marks these news ids read at the provider.</summary>
     public Func<IReadOnlyList<string>, CancellationToken, Task>? ReadNews { get; init; }
+    public ISubscriptionRepository? Subscriptions { get; init; }
+    public Subscriptions.SubscriptionService? SubscriptionService { get; init; }
+    public Profiles.ProfileService? ProfileService { get; init; }
     public required ILogger Logger { get; init; }
 }
 
@@ -52,6 +55,8 @@ public sealed class AgentController(AgentDependencies d)
         {
             object? result = request.Method switch
             {
+                AgentMethods.ListSubscriptions => await SubscriptionsAsync(ct).ConfigureAwait(false),
+                AgentMethods.AddSubscription or AgentMethods.RefreshSubscription or AgentMethods.RemoveSubscription or AgentMethods.ImportProfiles => await ChangeLibraryAsync(request, ct).ConfigureAwait(false),
                 AgentMethods.Status => Status(),
                 AgentMethods.ListServers => await ServersAsync(Param<string>(request, "filter"), ct).ConfigureAwait(false),
                 AgentMethods.Connect => await ConnectAsync(Parse<AgentConnectRequest>(request) ?? new AgentConnectRequest(), ct).ConfigureAwait(false),
@@ -75,10 +80,50 @@ public sealed class AgentController(AgentDependencies d)
         {
             return new AgentResponse(request.Id, false, null, ex.Message);
         }
-        catch (Exception ex) when (ex is JsonException or ConnectionException)
+        catch (Exception ex) when (ex is JsonException or ConnectionException or ArgumentException or InvalidOperationException or HttpRequestException or IOException or Subscriptions.SubscriptionException or Profiles.ProfileException or JackiVpn.Subscriptions.Fetching.FetchException or FormatException)
         {
             return new AgentResponse(request.Id, false, null, Security.SecretRedactor.Redact(ex.Message));
         }
+    }
+
+    private async Task<object> SubscriptionsAsync(CancellationToken ct)
+    {
+        var repository = d.Subscriptions ?? throw new AgentException("Subscription control is not available on this platform.");
+        return (await repository.GetAllAsync(ct).ConfigureAwait(false)).Select(s => new { s.Id, s.Name, s.Enabled, s.ProfileCount, s.LastUpdateUtc }).ToArray();
+    }
+
+    private async Task<object> ChangeLibraryAsync(AgentRequest request, CancellationToken ct)
+    {
+        if (request.Method == AgentMethods.ImportProfiles)
+        {
+            var service = d.ProfileService ?? throw new AgentException("Import is not available on this platform.");
+            var text = Param<string>(request, "text");
+            if (string.IsNullOrWhiteSpace(text)) { throw new AgentException("Import needs a config link or config text."); }
+            var imported = await service.ImportTextAsync(text, ct).ConfigureAwait(false);
+            return new { imported = imported.Imported.Count, skipped = imported.Issues.Count };
+        }
+
+        var subscriptions = d.SubscriptionService ?? throw new AgentException("Subscription control is not available on this platform.");
+        if (request.Method == AgentMethods.AddSubscription)
+        {
+            var url = Param<string>(request, "url");
+            if (string.IsNullOrWhiteSpace(url)) { throw new AgentException("A subscription URL is required."); }
+            var added = await subscriptions.AddAsync(url, Param<string>(request, "name"), null, ct).ConfigureAwait(false);
+            return new { added.Id, added.Name, added.ProfileCount };
+        }
+
+        var id = Param<string>(request, "id");
+        if (string.IsNullOrWhiteSpace(id)) { throw new AgentException("A subscription id is required; use subscriptions."); }
+        if (!(await (d.Subscriptions ?? throw new AgentException("Subscriptions are unavailable.")).GetAllAsync(ct).ConfigureAwait(false)).Any(s => s.Id == id))
+        { throw new AgentException("No subscription with this id."); }
+        if (request.Method == AgentMethods.RemoveSubscription)
+        {
+            await subscriptions.DeleteAsync(id, ct).ConfigureAwait(false);
+            return new { removed = id };
+        }
+
+        await subscriptions.RefreshAsync(id, ct).ConfigureAwait(false);
+        return await SubscriptionsAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>The status plus the platform's extras (IBAR shows them all).</summary>

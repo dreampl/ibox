@@ -26,11 +26,13 @@ public sealed class AccountControl : IDisposable
     private readonly SemaphoreSlim _pulse = new(1, 1);
     private readonly string _platform;
     private readonly string _version;
+    private readonly string _deviceName;
     private readonly Dictionary<string, string> _acks;
     private bool _disposed;
-    public AccountControl(IboxServices ibox, IProfileRepository profiles, ConnectionOrchestrator connection, string platform, string version, ILogger? log = null)
+    public AccountControl(IboxServices ibox, IProfileRepository profiles, ConnectionOrchestrator connection, string platform, string version, ILogger? log = null,string? deviceName=null)
     {
         _ibox = ibox; _profiles = profiles; _connection = connection; _platform = platform; _version = version; _log = log;
+        _deviceName=string.IsNullOrWhiteSpace(deviceName)?IboxServices.DeviceName(platform):deviceName;
         try { _acks = JsonSerializer.Deserialize<Dictionary<string,string>>(ibox.Tokens.Get("control-acks") ?? "{}") ?? []; }
         catch (JsonException) { _acks = []; }
         _ = RunAsync(_stop.Token);
@@ -104,7 +106,7 @@ public sealed class AccountControl : IDisposable
             var profiles = await _profiles.GetAllAsync(ct).ConfigureAwait(false);
             var result = await _ibox.Account.ControlAsync("pulse", new
             {
-                name = IboxServices.DeviceName(_platform), platform = _platform, version = _version,
+                name = _deviceName, platform = _platform, version = _version,
                 receive_phone = _ibox.Phone.Receive, phone = _platform == "Android" ? _ibox.Phone.Payload() : null,
                 allow_remote = AllowRemote, state = status.State.ToString(), profile_id = status.ProfileId,
                 profile_name = status.ProfileName, connected_since = status.ConnectedSinceUtc,
