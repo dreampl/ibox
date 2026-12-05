@@ -101,4 +101,4 @@
 - **Display version: 2.3.10** — confirmed from the existing Windows MSI and Linux DEB metadata. Version numbers are chosen by the product owner; future bumps are not automatic.
 - **Android version code: 20312** — keeps installation compatible with the previous 20311 test build without requiring data removal. Previously installed 2.3.11 clients may need this APK installed manually: a semantic-version updater does not consider 2.3.10 newer than 2.3.11.
 - The temporary Telegram login tunnel remains disabled until its server endpoint is deployed and verified. It is not advertised as active in this build.
-- Windows and Linux packages were inspected to align the version; their existing installers were not rebuilt as part of these mobile UI changes.
+- The server-upload bundle rebuilds Windows, IBAR and Linux from the current source and includes signed Android APKs for ARM64, ARM32 and x86_64, in animation-free and Enhanced editions. The signed feed lists every installer with its size and SHA-256.

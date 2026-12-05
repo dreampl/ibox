@@ -1,15 +1,17 @@
-# انتشار نسخهٔ جدید Jacki VPN (ویندوز و اندروید)
+# انتشار نسخهٔ جدید IBOX
+
+راهنمای بستهٔ فعلی و آپلود در پنل رله: [SERVER-UPLOAD-2.3.10-FA.md](SERVER-UPLOAD-2.3.10-FA.md).
 
 ## ۱. شماره‌گذاری نسخه
 
-- فقط یک جا: فایل `Directory.Build.props`، خط `<Version>1.0.0</Version>`.
+- فقط با تصمیم مالک محصول: فایل `Directory.Build.props`، مقدار `Version`. شمارهٔ نسخه را خودکار افزایش ندهید.
 - قالب `اصلی.فرعی.اصلاح`:
   - **اصلاح** (`1.0.1`): فقط رفع اشکال.
   - **فرعی** (`1.1.0`): امکانات تازه.
   - **اصلی** (`2.0.0`): تغییر بزرگ یا ناسازگار.
 - هر انتشار باید از قبلی **بزرگ‌تر** باشد؛ برنامه هیچ‌وقت نسخهٔ کوچک‌تر یا مساوی را پیشنهاد نمی‌کند.
 - ویندوز (MSI) و اندروید (APK) همیشه یک شماره دارند. اندروید `versionCode` را خودکار می‌سازد:
-  `اصلی×10000 + فرعی×100 + اصلاح` (مثلاً `1.2.3` ← `10203`). پس «فرعی» و «اصلاح» حداکثر ۹۹ باشند.
+  `اصلی×10000 + فرعی×100 + اصلاح` (مثلاً `1.2.3` ← `10203`) با کف داخلی `AndroidMinimumVersionCode` برای جلوگیری از عقب‌رفتن کد نصب. پس «فرعی» و «اصلاح» حداکثر ۹۹ باشند.
 
 ## ۲. ساخت فایل‌های نصبی
 
@@ -48,15 +50,15 @@ powershell -ExecutionPolicy Bypass -File scripts\publish-update.ps1
 
 (برای اجباری کردن به‌روزرسانی: `-Mandatory`)
 
-خروجی `artifacts\update-site\` است. **محتویات** آن را در مسیر `https://connect.jackiairline.ir/update/` آپلود کنید:
+خروجی `artifacts\update-site\` است. **محتویات** آن برای مسیر `https://sub.jackidrive.ir:2083/sub/_dl/ibox/` آماده می‌شوند. برای آپلود از پنل، از راهنمای بستهٔ فعلی در ابتدای این سند استفاده کنید.
 
 ```
-update/latest.json          ← هر بار جایگزین شود
-update/latest.json.sig      ← هر بار جایگزین شود
-update/1.0.0/JackiVpn-1.0.0-win-x64.msi
-update/1.0.0/JackiVpn-1.0.0-android-arm64-v8a.apk
-update/1.0.0/JackiVpn-1.0.0-android-armeabi-v7a.apk
-update/1.0.0/JackiVpn-1.0.0-android-x86_64.apk
+ibox/latest.json          ← فید فعال، منتشرشده توسط پنل
+ibox/latest.json.sig      ← امضای همان فید
+ibox/2.3.10/IBOX-2.3.10-win-x64.msi
+ibox/2.3.10/IBOX-2.3.10-android-arm64-v8a.apk
+ibox/2.3.10/IBOX-2.3.10-android-armeabi-v7a.apk
+ibox/2.3.10/IBOX-2.3.10-android-x86_64.apk
 ```
 
 - سرور باید فایل‌ها را با **HTTPS** و همان نام‌ها بدهد. نوع محتوا مهم نیست.
