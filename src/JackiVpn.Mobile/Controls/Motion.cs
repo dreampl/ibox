@@ -74,6 +74,20 @@ public static class Motion
 
     public static uint Ms(uint ms) => Reduced ? 0u : ms;
 
+    internal static void ResetPageTransition(View view)
+    {
+        if(view.Handler?.PlatformView is not global::Android.Views.View native)return;
+        native.Animate()?.Cancel();native.Alpha=1;native.TranslationX=0;native.TranslationY=0;
+    }
+
+    internal static void RevealPage(View view,int direction)
+    {
+        if(Reduced || !Enhanced || view.Handler?.PlatformView is not global::Android.Views.View native)return;
+        var density=native.Resources?.DisplayMetrics?.Density??1;
+        native.Alpha=.45f;native.TranslationX=direction*10*density;
+        native.Animate()?.Alpha(1)?.TranslationX(0)?.SetDuration(190)?.SetInterpolator(new global::Android.Views.Animations.DecelerateInterpolator())?.Start();
+    }
+
     /// <summary>Fade + rise into place (page and card entrances).</summary>
     public static Task EnterAsync(VisualElement element, uint delay = 0, double rise = 18)
     {

@@ -235,6 +235,7 @@ public sealed class MainPage : ContentPage
         _switching = true;
         try
         {
+            var previousIndex=_current;
             var previous = _current >= 0 ? _views[_current] : null;
             var fresh=_views[index] is null;
             var view = _views[index] ??= Create(index);
@@ -250,6 +251,7 @@ public sealed class MainPage : ContentPage
                 SetTabState(previous,false);
             }
             view.CancelAnimations();view.TranslationX=0;view.Scale=1;SetTabState(view,true);
+            if(previous is not null)Motion.RevealPage(view,Math.Sign(index-previousIndex)*(L.IsPersian?-1:1));
             await Task.CompletedTask;
         }
         finally
@@ -261,6 +263,7 @@ public sealed class MainPage : ContentPage
 
     private static void SetTabState(View view,bool active)
     {
+        Motion.ResetPageTransition(view);
         view.IsVisible=true;
         if(view.Handler?.PlatformView is not global::Android.Views.View) {view.Opacity=active?1:0;view.InputTransparent=!active;}
         if(view is HomeView home) {home.SetActive(active);}

@@ -39,6 +39,13 @@ internal static class MobileLiveReview
     private static async Task<object> Run(string action)
     {
         Platform.CurrentActivity?.Window?.AddFlags(global::Android.Views.WindowManagerFlags.KeepScreenOn);
+        if(action=="motion:enhanced")
+        {
+            var services=MobileServices.Instance!;await services.InitializeSettingsAsync();
+            services.Settings.Update(s=>s with {Ui=s.Ui with {MobileVisualProfile="enhanced",ReduceMotion=false}});
+            Motion.Configure(services.Settings.Current.Ui);
+            return new {reduced=Motion.Reduced,enhanced=Motion.Enhanced,free=Motion.AnimationFreeBuild};
+        }
         if(action is "native-header" or "native-header-refresh")
         {
             if(action.EndsWith("refresh",StringComparison.Ordinal))((MainActivity)Platform.CurrentActivity!).ApplyBars();
@@ -214,7 +221,9 @@ internal static class MobileLiveReview
             var index=int.Parse(action[4..],System.Globalization.CultureInfo.InvariantCulture);
             await (Task)main.GetType().GetMethod("ShowAsync",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(main,new object[]{index})!;
             MainNav.Current!.Select(index,raise:false,animate:false);
-            return new {tab=index};
+            var selected=((View?[])Field(main,"_views")!)[index]!;
+            var native=selected.Handler?.PlatformView as global::Android.Views.View;
+            return new {tab=index,alpha=native?.Alpha,translation=native?.TranslationX};
         }
         if(action.StartsWith("globe:"))
         {
