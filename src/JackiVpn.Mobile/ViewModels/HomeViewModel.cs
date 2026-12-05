@@ -173,7 +173,19 @@ public sealed partial class HomeViewModel : ObservableObject
     public bool IsConnected => State == ConnectionState.Connected;
 
     /// <summary>Hero line: the session timer while connected, otherwise the state.</summary>
-    public string BigText => IsConnected ? (_since is { } started ? (DateTimeOffset.UtcNow-started).ToString(@"hh\:mm\:ss") : "00:00:00") : "00:00:00";
+    public string BigText => State switch
+    {
+        ConnectionState.Connected => _since is {} started?(DateTimeOffset.UtcNow-started).ToString(@"hh\:mm\:ss"):"00:00:00",
+        ConnectionState.Preparing when SmartMode || SelectedCountry is not null || _last.SmartModeActive => L.Get("St_Testing"),
+        ConnectionState.Preparing or ConnectionState.Recovering => L.Get("St_Preparing"),
+        ConnectionState.Testing => L.Get(SmartMode || SelectedCountry is not null || _last.SmartModeActive?"St_Testing":"Home_TestingConnection"),
+        ConnectionState.Connecting => L.Get("St_Connecting"),
+        ConnectionState.Reconnecting => L.Get("St_Reconnecting"),
+        ConnectionState.SwitchingServer => L.Get("St_Switching"),
+        ConnectionState.Disconnecting => L.Get("St_Disconnecting"),
+        ConnectionState.Faulted => L.Get("St_Failed"),
+        _ => "00:00:00",
+    };
     public string CardDetail=>IsConnected?$"{ServerName} · {LatencyText}":SmartMode?L.Get("Home_AutoServerDetail"):SelectionDetail;
 
     /// <summary>Under the hero: the exit IP while connected, otherwise what to do.</summary>
@@ -481,11 +493,12 @@ public sealed partial class HomeViewModel : ObservableObject
     private void Apply(ConnectionStatus st)
     {
         var wasConnected = State == ConnectionState.Connected;
+        if(st.State==ConnectionState.Connected)_since=st.ConnectedSinceUtc;
+        _last=st;
         State = st.State;
         LastError = st.State is ConnectionState.Connected or ConnectionState.Preparing or ConnectionState.Testing or ConnectionState.Connecting ? null : st.LastError;
         SelectionReason = st.SelectionReason;
         JackiSmart = st.JackiSmartConnectActive;
-        _last = st;
         _ = RefreshNexProfileAsync(st.State == ConnectionState.Connected ? st.ProfileId : _s.Settings.Current.Connection.SmartMode ? null : _s.Settings.Current.Connection.SelectedProfileId);
         (StatusTitle, StatusDetail) = st.State switch
         {

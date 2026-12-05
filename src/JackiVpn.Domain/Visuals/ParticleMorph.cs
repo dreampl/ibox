@@ -9,6 +9,7 @@ public enum MorphIcon
     Leaf,
     Play,
     Monitor,
+    Check,
 }
 
 public static class MorphIcons
@@ -21,6 +22,7 @@ public static class MorphIcons
         MorphIcon.Gamepad => "M6 11h4 M8 9v4 M15 12h.5 M18 10h.5 M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z",
         MorphIcon.Leaf => "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12",
         MorphIcon.Play => "M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z",
+        MorphIcon.Check => "M4 12l5 5L20 5",
         _ => "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 21h8 M12 17v4",
     };
 
@@ -43,6 +45,25 @@ public static class MorphIcons
         VisualMode.Work => 0xFFF5F7FA,
         _ => EyeMark.PupilBlue,
     };
+}
+
+public static class ParticleOutlines
+{
+    public static IReadOnlyList<(double X,double Y)> Check(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count,2);
+        var points=new (double X,double Y)[count];
+        const double ax=.17,ay=.5,bx=.38,by=.72,cx=.83,cy=.22;
+        var first=Math.Sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay));
+        var second=Math.Sqrt((cx-bx)*(cx-bx)+(cy-by)*(cy-by));
+        for(var i=0;i<count;i++)
+        {
+            var distance=(first+second)*i/(count-1);
+            if(distance<=first){var t=distance/first;points[i]=(ax+(bx-ax)*t,ay+(by-ay)*t);}
+            else {var t=(distance-first)/second;points[i]=(bx+(cx-bx)*t,by+(cy-by)*t);}
+        }
+        return points;
+    }
 }
 
 /// <summary>

@@ -162,6 +162,14 @@ internal static class MobileLiveReview
             return records;
         }
         Element? root=MainNav.Current;while(root is not null && root is not MainPage) {root=root.Parent;}var main=(MainPage)root!;var host=MusicOverlay.Current!;
+        if(action.StartsWith("connection:"))
+        {
+            var vm=(JackiVpn.Mobile.ViewModels.HomeViewModel)IPlatformApplication.Current!.Services.GetService(typeof(JackiVpn.Mobile.ViewModels.HomeViewModel))!;
+            var connectionState=Enum.Parse<JackiVpn.Domain.Connection.ConnectionState>(action[11..]);
+            var status=new JackiVpn.Domain.Connection.ConnectionStatus {State=connectionState,SmartModeActive=true,ProfileName="QA fixture",ConnectedSinceUtc=connectionState==JackiVpn.Domain.Connection.ConnectionState.Connected?DateTimeOffset.UtcNow.AddSeconds(-5):null,ExitCountryCode="DE"};
+            vm.GetType().GetMethod("Apply",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(vm,new object[]{status});
+            return new {state=connectionState.ToString(),text=vm.BigText,visual=vm.PowerVisual.ToString()};
+        }
         if(action.StartsWith("settings-category:"))
         {
             var settings=((View?[])Field(main,"_views")!)[3]!;
@@ -174,6 +182,7 @@ internal static class MobileLiveReview
             var home=((View?[])Field(main,"_views")!)[0]!;
             return new {reduced=Motion.Reduced,enhanced=Motion.Enhanced,free=Motion.AnimationFreeBuild,
                 globe=((IDispatcherTimer)Field(Field(home,"Globe")!,"_timer")!).IsRunning,
+                glyph=Field(Field(home,"Power")!,"_glyphProgress"),morphing=Field(Field(home,"Power")!,"_glyphAnimating"),
                 power=((IDispatcherTimer)Field(Field(home,"Power")!,"_timer")!).IsRunning};
         }
         if(action=="account-family" || action=="account-devices")

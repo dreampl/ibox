@@ -95,9 +95,12 @@ public partial class HomeView : ContentView
         TransferCard.Padding=compact?new Thickness(12,8):new Thickness(14,10);
         InfoCard.Padding=compact?new Thickness(12,8):new Thickness(16,12);
         StatusLine.FontSize=compact?12:14;
-        StatusIcon.IsVisible=!compact;
+        StatusIcon.IsVisible=!compact && !_vm.IsBusy;
+        StatusLine.IsVisible=!_vm.IsBusy;
         Hero.Spacing=shortScreen?4:8;
-        BigText.FontSize=compact?26:shortScreen?34:39;
+        var statusText=_vm.IsBusy || _vm.State==Domain.Connection.ConnectionState.Faulted;
+        BigText.FontSize=statusText?(compact?20:24):compact?26:shortScreen?34:39;
+        BigText.FlowDirection=statusText?L.Flow:FlowDirection.LeftToRight;
         HomeLayout.RowSpacing=shortScreen?8:12;
         if(HeroCard.Height<=0 || HeroCard.Width<=0) {return;}
         var children=Hero.Children.OfType<View>().Where(v=>v.IsVisible).ToArray();
@@ -245,6 +248,7 @@ public partial class HomeView : ContentView
     {
         switch (e.PropertyName)
         {
+            case nameof(HomeViewModel.BigText): FitHome();break;
             case nameof(HomeViewModel.EcoOn): UpdateEco();break;
             case nameof(HomeViewModel.CountryCode) or nameof(HomeViewModel.IsConnected):
                 Globe.SetState(_vm.PowerVisual,_vm.IsConnected?_vm.CountryCode:null); break;

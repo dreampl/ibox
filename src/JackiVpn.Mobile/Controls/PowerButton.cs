@@ -1,3 +1,5 @@
+using JackiVpn.Domain.Visuals;
+
 namespace JackiVpn.Mobile.Controls;
 
 public enum PowerVisual { Idle,Busy,Connected }
@@ -13,7 +15,11 @@ public sealed class PowerButton : ContentView,IDrawable
     private readonly GraphicsView _canvas=new() { InputTransparent=true };
     private readonly IDispatcherTimer _timer;
     private bool _active=true,_loaded,_pulsePlayed;
-    private float _phase;
+    private readonly ParticleMorph _particles=new(72);
+    private static readonly long Epoch=Environment.TickCount64;
+    private double _particleTime,_glyphProgress;
+    private long _glyphStarted;
+    private bool _glyphAnimating;
     private float _ripple=1;
     private PowerVisual _visual;
     private string? _accentKey;
@@ -25,11 +31,12 @@ public sealed class PowerButton : ContentView,IDrawable
     public PowerButton()
     {
         FlowDirection=FlowDirection.LeftToRight;WidthRequest=204;HeightRequest=204;
+        _particles.SetOutline(ParticleOutlines.Check(32));
         _halo.Drawable=new Aura(this);_canvas.Drawable=this;Content=new Grid {Children={_halo,_canvas}};
         _halo.Loaded+=(_,_)=>{if(_halo.Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null);UpdateTimer();};
         _canvas.Loaded+=(_,_)=>{if(_canvas.Handler?.PlatformView is global::Android.Views.View native) native.SetLayerType(global::Android.Views.LayerType.Hardware,null);};
         _timer=Dispatcher.CreateTimer();_timer.Interval=TimeSpan.FromMilliseconds(33);
-        _timer.Tick+=(_,_)=> {_phase+=.06f;_ripple=Math.Min(1,_ripple+.035f);_canvas.Invalidate();if(_ripple>=1 && _visual!=PowerVisual.Busy) UpdateTimer();};
+        _timer.Tick+=(_,_)=> {_particleTime=(Environment.TickCount64-Epoch)/1000d;AdvanceGlyph();_ripple=Math.Min(1,_ripple+.035f);_canvas.Invalidate();if(_ripple>=1 && _visual!=PowerVisual.Busy && !_glyphAnimating) UpdateTimer();};
         var tap=new TapGestureRecognizer();tap.Tapped+=async(_,_)=>
         {
             _ripple=0;_pulsePlayed=false;StopPulse();UpdateTimer();
@@ -43,7 +50,12 @@ public sealed class PowerButton : ContentView,IDrawable
     }
     private void OnVisibility(object? sender,EventArgs e) {if(AppVisible)_pulsePlayed=false;UpdateTimer();}
     public void SetActive(bool active) {if(_active==active)return;_active=active;if(active)_pulsePlayed=false;UpdateTimer();}
-    public void SetState(PowerVisual visual,string accentGradientKey,Color accent,bool animate=true) {if(_visual==visual && _accentKey==accentGradientKey)return;_visual=visual;_accentKey=accentGradientKey;
+    public void SetState(PowerVisual visual,string accentGradientKey,Color accent,bool animate=true) {if(_visual==visual && _accentKey==accentGradientKey)return;var previous=_visual;_visual=visual;_accentKey=accentGradientKey;
+        if(visual==PowerVisual.Connected && previous!=PowerVisual.Connected)
+        {
+            _glyphStarted=Environment.TickCount64;_glyphAnimating=animate && !Motion.Reduced;_glyphProgress=_glyphAnimating?0:1;
+        }
+        else if(visual!=PowerVisual.Connected){_glyphAnimating=false;_glyphProgress=0;}
         (_face,_ink)=visual==PowerVisual.Connected?accentGradientKey switch
         {
             "EcoGradient"=>(Color.FromArgb("#3DDC97"),Color.FromArgb("#064E35")),
@@ -54,8 +66,10 @@ public sealed class PowerButton : ContentView,IDrawable
         _shadow=visual==PowerVisual.Idle?Colors.Black:_face;_halo.Invalidate();_pulsePlayed=false;StopPulse();_canvas.Invalidate();UpdateTimer();}
     private void UpdateTimer()
     {
+        if(AdvanceGlyph())_canvas.Invalidate();
+        if(Motion.Reduced){_glyphAnimating=false;_glyphProgress=_visual==PowerVisual.Connected?1:0;_canvas.Invalidate();}
         var visible=_loaded && _active && AppVisible && !Motion.Reduced;
-        if(visible && (_visual==PowerVisual.Busy || _ripple<1))
+        if(visible && (_visual==PowerVisual.Busy || _ripple<1 || _glyphAnimating))
         {
             var interval=TimeSpan.FromMilliseconds(Motion.Enhanced?33:66);
             if(_timer.Interval!=interval) _timer.Interval=interval;
@@ -75,6 +89,14 @@ public sealed class PowerButton : ContentView,IDrawable
         }
         else if(!visible) StopPulse();
     }
+    private bool AdvanceGlyph()
+    {
+        if(!_glyphAnimating)return false;
+        var previous=_glyphProgress;
+        _glyphProgress=Math.Clamp((Environment.TickCount64-_glyphStarted)/900d,0,1);
+        if(_glyphProgress>=1)_glyphAnimating=false;
+        return previous!=_glyphProgress;
+    }
     private void StopPulse() {_pulse?.Cancel();_pulse?.Dispose();_pulse=null;}
 
     public void Draw(ICanvas canvas,RectF rect)
@@ -88,6 +110,18 @@ public sealed class PowerButton : ContentView,IDrawable
         var paint=new LinearGradientPaint { StartColor=_face,EndColor=Color.FromRgb(_face.Red*.84f,_face.Green*.84f,_face.Blue*.84f),StartPoint=new Point(0,0),EndPoint=new Point(1,1) };
         var bounds=new RectF(cx-radius,cy-radius,radius*2,radius*2);
         canvas.SaveState();canvas.SetFillPaint(paint,bounds);canvas.FillCircle(cx,cy,radius);canvas.RestoreState();
+        if(_visual!=PowerVisual.Idle)
+        {
+            var glyph=size*.48f;
+            var progress=_visual==PowerVisual.Connected?(Motion.Reduced?1:_glyphProgress):0;
+            _particles.Compute(Motion.Reduced?0:_particleTime,progress,glyph);
+            for(var i=0;i<_particles.Count;i++)
+            {
+                canvas.FillColor=_ink.WithAlpha((float)_particles.Alpha[i]);
+                canvas.FillCircle(cx-glyph/2+(float)_particles.X[i],cy-glyph/2+(float)_particles.Y[i],(float)(_particles.Radius[i]*(1-.6*progress)));
+            }
+            return;
+        }
         var markScale=Math.Min(1,size/112);
         canvas.StrokeColor=_ink;canvas.StrokeSize=4*Math.Max(.7f,markScale);canvas.StrokeLineCap=LineCap.Round;
         var ring=new PathF();
@@ -97,14 +131,5 @@ public sealed class PowerButton : ContentView,IDrawable
             if(i==0) {ring.MoveTo(x,y);} else {ring.LineTo(x,y);}
         }
         canvas.DrawPath(ring);canvas.DrawLine(cx,cy-25*markScale,cx,cy-5*markScale);
-        if(_visual==PowerVisual.Busy)
-        {
-            for(var i=0;i<32;i++)
-            {
-                var a=_phase*3+i*.045f;var r=radius+Math.Min(16,size*.09f);
-                canvas.StrokeColor=Rtl.Res("Primary2").WithAlpha(i/31f);canvas.StrokeSize=3;
-                canvas.DrawLine(cx+MathF.Cos(a)*r,cy+MathF.Sin(a)*r,cx+MathF.Cos(a+.045f)*r,cy+MathF.Sin(a+.045f)*r);
-            }
-        }
     }
 }

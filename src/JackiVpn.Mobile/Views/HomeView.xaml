@@ -25,7 +25,7 @@
   <VerticalStackLayout x:Name="Hero" VerticalOptions="Center" Spacing="8">
    <controls:Icon x:Name="StatusIcon" Name="shield" Size="28" WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" Color="{DynamicResource Primary2}" />
    <Label x:Name="StatusLine" Text="{Binding StatusLine}" FontSize="14" TextColor="{DynamicResource Text2}" HorizontalTextAlignment="Center" />
-   <Label x:Name="BigText" Text="{Binding BigText}" FontSize="39" FontFamily="OpenSansSemibold" FlowDirection="LeftToRight" HorizontalTextAlignment="Center" MaxLines="1" />
+   <Label x:Name="BigText" Text="{Binding BigText}" FontSize="39" FontFamily="OpenSansSemibold" FlowDirection="LeftToRight" HorizontalTextAlignment="Center" MaxLines="2" LineBreakMode="WordWrap" />
    <HorizontalStackLayout x:Name="LocationPicker" HorizontalOptions="Center" Spacing="7" Padding="4,6">
     <HorizontalStackLayout.GestureRecognizers><TapGestureRecognizer Tapped="OnLocationTapped" /></HorizontalStackLayout.GestureRecognizers>
     <controls:Icon Name="globe" Size="16" Color="{DynamicResource Primary2}" IsVisible="{Binding SmartMode}" />

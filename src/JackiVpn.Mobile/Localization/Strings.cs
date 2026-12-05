@@ -31,6 +31,7 @@ internal static class Strings
         ["St_Preparing"] = ("Preparing…", "در حال آماده‌سازی…"),
         ["St_PreparingDetail"] = ("Loading servers and rules", "بارگذاری سرورها و قوانین"),
         ["St_Testing"] = ("Finding the best server…", "پیدا کردن بهترین سرور…"),
+        ["Home_TestingConnection"] = ("Testing connection…", "در حال تست اتصال…"),
         ["St_TestingDetail"] = ("Testing speed and reliability", "سنجش سرعت و پایداری"),
         ["St_Connecting"] = ("Connecting…", "در حال اتصال…"),
         ["St_ConnectingDetail"] = ("Starting the tunnel", "راه‌اندازی تونل"),
