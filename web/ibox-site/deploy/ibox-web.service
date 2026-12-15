@@ -1,0 +1,25 @@
+[Unit]
+Description=IBOX website identity and download gateway
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/ibox-web
+ExecStart=/usr/bin/python3 /opt/ibox-web/server.py
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=IBOX_WEB_ORIGIN=https://ibox.jackidrive.ir
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=180M
+TasksMax=128
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

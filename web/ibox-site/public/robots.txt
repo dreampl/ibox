@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /download/
+Disallow: /get/
+Sitemap: https://ibox.jackidrive.ir/sitemap.xml

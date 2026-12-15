@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.woff2 -text
+public/assets/vendor/** -whitespace
+public/assets/OFL-Vazirmatn.txt -whitespace
