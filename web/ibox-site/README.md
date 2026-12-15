@@ -83,6 +83,8 @@ For an update rollback, restore the corresponding backed-up `/opt/ibox-web`, ngi
 
 The initial HTML includes Persian Open Graph title/description, a public absolute PNG URL, image MIME type, 1200 × 630 dimensions and alt text, plus a large-image Twitter card. `public/assets/ibox-share-v1.png` uses the original IBOX vector logo and can be regenerated with `python build_share_image.py` (development-only dependency: PyMuPDF). The production service needs no image-rendering dependency. The image is deliberately public so Telegram can fetch it before a user signs in. Both the public page and PNG returned HTTP 200 with the Telegram crawler user agent during verification on 2026-12-15. Telegram may retain previews for previously shared links in its own cache.
 
+`https://ibox.jackidrive.ir/app/` is a separate, public share URL for users affected by the old root preview cache. Run `python build_share_page.py` after editing homepage HTML to refresh its static copy. The share page has its own `og:url` and retains the root canonical link for search engines. Both routes open the full website. Cache removal for the original root URL must be requested within Telegram (e.g. through `@WebpageBot`); a server deployment cannot invalidate Telegram's stored preview by itself.
+
 ## Verification on 2026-12-15
 
 - Twelve gateway tests passed, including immediate catalog cache invalidation after a panel catalog change.
