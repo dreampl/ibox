@@ -79,6 +79,10 @@ For an update rollback, restore the corresponding backed-up `/opt/ibox-web`, ngi
 - GSAP: unmodified distribution with copyright/license headers; upstream README and license link bundled in `assets/vendor/GSAP-README.md`.
 - No analytics, advertising pixels, external font or animation CDN is added by this site. Cloudflare may apply its existing zone-level features.
 
+## Link preview
+
+The initial HTML includes Persian Open Graph title/description, a public absolute PNG URL, image MIME type, 1200 × 630 dimensions and alt text, plus a large-image Twitter card. `public/assets/ibox-share-v1.png` uses the original IBOX vector logo and can be regenerated with `python build_share_image.py` (development-only dependency: PyMuPDF). The production service needs no image-rendering dependency. The image is deliberately public so Telegram can fetch it before a user signs in. Both the public page and PNG returned HTTP 200 with the Telegram crawler user agent during verification on 2026-12-15. Telegram may retain previews for previously shared links in its own cache.
+
 ## Verification on 2026-12-15
 
 - Twelve gateway tests passed, including immediate catalog cache invalidation after a panel catalog change.
